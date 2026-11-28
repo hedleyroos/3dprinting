@@ -1,4 +1,5 @@
 *.stl
-*.3mf
+*.3[mM][fF]
 *.json
 .venv/
+renders/
