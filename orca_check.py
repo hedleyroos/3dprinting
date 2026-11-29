@@ -30,6 +30,38 @@ comment lines starting `// ORCA:`. Each holds shell-style key=value words:
 Keys left out take the everyday defaults (DEFAULTS below), and the report
 says the model has no ORCA line.
 
+The 3MF carries what the model needs, not whose presets it uses
+---------------------------------------------------------------
+Once the slice passes, Orca writes the 3MF again, and it is rewritten to
+carry only what this model needs to print well. No preset names, speeds or
+temperatures go in, so it opens with whatever printer, filament and process
+the person opening it has selected:
+
+    the ORCA line's process overrides   on each object (walls, brim, infill,
+                                        layer height, ...); Orca applies them
+                                        on top of any presets
+    the aux-fan speed                   a G-code marker on the plate, one
+                                        layer after the fans come on
+
+When objects carry settings, the new 3MF is sliced once more with the plain
+presets and must give the same time and filament as the check, which proves
+the settings travel. Overrides of a filament or printer setting can't be
+carried, and the report says so. A setting that matters for the model, such
+as the layer height a thread needs, goes on the ORCA line by key: a process
+preset's name doesn't travel. CHECK=0 skips all this, leaving geometry only.
+
+The aux fan is decided here
+---------------------------
+The Q2's auxiliary fan (the big side blower) runs at one speed for the
+whole print; Orca never varies it with layer time. Blowing from one side
+for hours roughs up a big print, while small parts, whose layers come
+round every few seconds, want it. So for PLA it is set per model, from
+the slice: if at least AUX_SHORT_SHARE of the layers take less than
+AUX_SHORT_LAYER_S, it runs at AUX_ON, otherwise it is off. The PLA
+presets keep it at 0, the safe value for anything opened in Orca without
+going through here. `additional_cooling_fan_speed=...` on the ORCA line
+overrides the choice.
+
 Presets are looked up by name in Orca's live config (your user presets, then
 the system ones), then in slicer/orca_q2_presets/ for a machine without them.
 Orca's CLI ignores `inherits`, silently using defaults for every key a preset
@@ -48,7 +80,9 @@ says so and exits 0, so exports still work on a machine without it.
 """
 
 import argparse
+import copy
 import json
+import math
 import os
 import pathlib
 import re
@@ -57,11 +91,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
+from xml.sax.saxutils import quoteattr
 
 REPO = pathlib.Path(__file__).resolve().parent
 ORCA_CONFIG = pathlib.Path.home() / ".config/OrcaSlicer"
 REPO_PRESETS = REPO / "slicer/orca_q2_presets"
+# The build the GUI runs comes first, so the check and the GUI agree.
 ORCA_GUESSES = [
+    "/data4/projects/OrcaSlicer/build/OrcaSlicer_Linux_V2.6.0-dev.AppImage",
     "/data4/projects/OrcaSlicer/build/OrcaSlicer_Linux_V2.5.0-dev.AppImage",
     "orca-slicer",
     "OrcaSlicer",
@@ -72,9 +110,20 @@ DEFAULTS = {
     "process": "0.20mm Standard @Qidi Q2",
     "filament": "SUNLU PLA+ 2.0 @Q2 0.4",
 }
+# The plate the GUI has selected for the Q2 (smooth PEI, "curr_bed_type" 3).
+# The CLI's own default is the cool plate, which would put a 35 °C bed in
+# the G-code and, worse, into the project 3MF the GUI opens.
+# `curr_bed_type="Textured PEI Plate"` on an ORCA line changes it.
+BED_TYPE = "High Temp Plate"
 KINDS = {"printer": "machine", "process": "process", "filament": "filament"}
 META_KEYS = set(KINDS) | {"note", "accept"}
 TIMEOUT_S = 1800
+
+# The aux fan rule for PLA (see the docstring).
+AUX_KEY = "additional_cooling_fan_speed"
+AUX_ON = 40                 # percent, when the layers are short
+AUX_SHORT_LAYER_S = 15      # a layer quicker than this is "short"
+AUX_SHORT_SHARE = 0.10      # this share of short layers turns the fan on
 
 
 # The report is collected and printed in one block at the end, so several
@@ -227,6 +276,20 @@ def find_orca(given):
     return None
 
 
+def arrange_words(orca):
+    """The CLI words to arrange the plate the way the GUI may: turning objects
+    about Z so they fit. 2.5 always did; 2.6 needs --allow-rotations, which
+    2.5 doesn't know."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="orca_check_") as tmp:   # its log lands in cwd
+            run = subprocess.run([orca, "--help"], cwd=tmp, capture_output=True, text=True,
+                                 timeout=120)
+        rotations = "--allow-rotations" in run.stdout + run.stderr
+    except (OSError, subprocess.TimeoutExpired):
+        rotations = False
+    return ["--arrange", "1"] + (["--allow-rotations"] if rotations else [])
+
+
 def hms(text):
     """'6h 16m 21s' / '1d 2h 3m 4s' -> seconds."""
     mult = {"d": 86400, "h": 3600, "m": 60, "s": 1}
@@ -248,6 +311,9 @@ def gcode_summary(path):
             if "CONFIG_BLOCK_START" in line:
                 in_config = True
                 continue
+            if "CONFIG_BLOCK_END" in line:     # 2.6 puts the statistics after it
+                in_config = False
+                continue
             m = re.match(r";\s*([^=]+?)\s*=\s*(.*)$", line.rstrip("\n"))
             if m:
                 (config if in_config else head)[m.group(1)] = m.group(2)
@@ -258,6 +324,95 @@ def gcode_summary(path):
         "metres": mm / 1000,
         "config": config,
     }
+
+
+def layer_times(path, total_s):
+    """[(z, seconds)] for each layer of a sliced plate.
+
+    Each move between Orca's `;LAYER_CHANGE` markers is timed as its
+    length over its feed rate, which ignores acceleration. Then every
+    layer is scaled by one factor, so that together they take what Orca
+    says they take: the share of `total_s` between the `M73 P` progress
+    lines at the first layer change and at the filament end G-code. The
+    shape across the layers is this estimate's; the total is Orca's.
+    """
+    layers = []            # [z, seconds] per layer
+    x = y = z = 0.0
+    feed = 1.0             # mm/s
+    rel_xyz = False
+    pct = 0
+    p_first = p_end = None
+    in_layers = False
+    with open(path, errors="replace") as f:
+        for line in f:
+            c = line[:1]
+            if c == ";":
+                if line.startswith(";LAYER_CHANGE"):
+                    if p_first is None:
+                        p_first = pct
+                    in_layers = True
+                    layers.append([None, 0.0])
+                elif line.startswith(";Z:") and layers and layers[-1][0] is None:
+                    layers[-1][0] = float(line[3:])
+                elif line.startswith("; filament end gcode") and in_layers:
+                    p_end, in_layers = pct, False
+                continue
+            if c == "M":
+                if line.startswith("M73 P"):
+                    pct = int(line.split()[1][1:])
+                continue
+            if c != "G":
+                continue
+            words = line.split(";", 1)[0].split()
+            cmd = words[0]
+            if cmd == "G90":
+                rel_xyz = False
+                continue
+            if cmd == "G91":
+                rel_xyz = True
+                continue
+            if cmd == "G4":
+                if in_layers:
+                    for w in words[1:]:
+                        if w[0] == "P":
+                            layers[-1][1] += float(w[1:]) / 1000
+                        elif w[0] == "S":
+                            layers[-1][1] += float(w[1:])
+                continue
+            if cmd not in ("G0", "G1", "G2", "G3"):
+                continue
+            v = {w[0]: float(w[1:]) for w in words[1:] if len(w) > 1 and w[0] in "XYZEFIJR"}
+            if "F" in v:
+                feed = max(v["F"] / 60, 0.1)
+            if rel_xyz:
+                nx, ny, nz = x + v.get("X", 0), y + v.get("Y", 0), z + v.get("Z", 0)
+            else:
+                nx, ny, nz = v.get("X", x), v.get("Y", y), v.get("Z", z)
+            if cmd in ("G2", "G3") and ("I" in v or "J" in v):
+                cx, cy = x + v.get("I", 0), y + v.get("J", 0)
+                a0 = math.atan2(y - cy, x - cx)
+                a1 = math.atan2(ny - cy, nx - cx)
+                sweep = (a1 - a0) if cmd == "G3" else (a0 - a1)
+                sweep %= 2 * math.pi
+                if sweep == 0:
+                    sweep = 2 * math.pi
+                flat_len = math.hypot(x - cx, y - cy) * sweep
+                dist = math.hypot(flat_len, nz - z)
+            else:
+                dist = math.dist((x, y, z), (nx, ny, nz))
+            if dist == 0:
+                dist = abs(v.get("E", 0))      # a retract or prime on the spot
+            if in_layers:
+                layers[-1][1] += dist / feed
+            x, y, z = nx, ny, nz
+
+    ours = sum(t for _, t in layers)
+    if ours > 0 and total_s > 0 and p_first is not None and p_end is not None \
+            and p_end > p_first:
+        scale = total_s * (p_end - p_first) / 100 / ours
+    else:
+        scale = 1.0
+    return [((lz if lz is not None else 0.0), t * scale) for lz, t in layers]
 
 
 def object_sizes(model):
@@ -302,6 +457,167 @@ def same_value(want, got):
     return norm(want) == norm(got) or norm(got).split(",")[0] == norm(want)
 
 
+def write_presets(tmp, flat):
+    """Write the flattened presets into tmp; the CLI words that load them."""
+    paths = {}
+    for key in ("printer", "process"):
+        paths[key] = tmp / f"{key}.json"
+        paths[key].write_text(json.dumps(flat[key], indent=1))
+    fil = []
+    for i, f in enumerate(flat["filament"]):
+        fil.append(tmp / f"filament_{i}.json")
+        fil[-1].write_text(json.dumps(f, indent=1))
+    return ["--load-settings", f"{paths['printer']};{paths['process']}",
+            "--load-filaments", ";".join(map(str, fil))]
+
+
+# ---------------------------------------------------------------- aux fan
+
+def first(value):
+    """A filament setting's value (they are stored as one-per-filament lists)."""
+    return value[0] if isinstance(value, list) and value else value
+
+
+def is_pla(fil):
+    return str(first(fil.get("filament_type", ""))).upper().startswith("PLA")
+
+
+def fans_off_layers(filaments):
+    """How many first layers Orca keeps the fans off for."""
+    return max(int(first(f.get("close_fan_the_first_x_layers", "0")) or 0) for f in filaments)
+
+
+def decide_aux(flat, overrides, plates):
+    """The aux-fan speed (%) this model wants, and the report text.
+
+    None leaves it to the filament preset: not PLA, or too few layers."""
+    if AUX_KEY in overrides:
+        return round(float(overrides[AUX_KEY])), f"{overrides[AUX_KEY]}% (set on the ORCA line)"
+    pla = [f for f in flat["filament"] if is_pla(f)]
+    if not pla:
+        return None, "left to the filament preset (only PLA is decided here)"
+    layers = [l for p in plates for l in p["layers"][fans_off_layers(pla):]]
+    if not layers:
+        return None, "left to the filament preset (too few layers to judge)"
+    share = sum(1 for _, t in layers if t < AUX_SHORT_LAYER_S) / len(layers)
+    z, t = min(layers, key=lambda l: l[1])
+    speed = AUX_ON if share >= AUX_SHORT_SHARE else 0
+    return speed, (f"{f'{speed}%' if speed else 'off'} (auto): {share:.0%} of layers under "
+                   f"{AUX_SHORT_LAYER_S} s, shortest {t:.0f} s at z {z:g}")
+
+
+def aux_gcode(speed):
+    """The aux-fan command as Orca writes it (GCodeWriter::set_additional_fan)."""
+    what = f"{speed}%" if speed else "off"
+    return f"M106 P2 S{int(255.0 * speed / 100.0)} ; aux fan {what} for this model"
+
+
+# ---------------------------------------------------------------- the 3MF
+#
+# The 3MF carries what this model needs to print well, and nothing about
+# whose printer, filament or process it is printed with: no preset names,
+# speeds or temperatures. Two things go in:
+#
+#  * Process overrides from the ORCA line (and --set), on each object
+#    (Metadata/model_settings.config). Orca applies an object's settings on
+#    top of whatever presets are selected, and keeps them even when a 3MF
+#    is imported as geometry only.
+#  * The aux-fan speed, as a custom G-code marker on the plate
+#    (Metadata/custom_gcode_per_layer.xml), because it is a filament
+#    setting and Orca ignores filament settings on an object. It sits one
+#    layer after Orca switches the fans on, so Orca's own aux command can't
+#    land after it, and holds to the end (Orca only re-sends the aux speed
+#    after a filament change). Orca loads markers when the 3MF is opened as
+#    a project, not when it is imported as geometry only. P2 is the aux fan
+#    on Qidi and Bambu printers.
+#
+# Filament and printer overrides can't be carried; the report says so.
+
+MODEL_SETTINGS = "Metadata/model_settings.config"
+PROJECT_SETTINGS = "Metadata/project_settings.config"
+LAYER_GCODE = "Metadata/custom_gcode_per_layer.xml"
+CUSTOM = 4        # CustomGCode::Type::Custom
+
+
+def owner_kind(flat, key):
+    """The preset a setting lives in (the order apply_overrides looks in)."""
+    if key in flat["process"]:
+        return "process"
+    if any(key in f for f in flat["filament"]):
+        return "filament"
+    if key in flat["printer"]:
+        return "printer"
+    return "process"
+
+
+def marker_xml(markers, single_filament):
+    """custom_gcode_per_layer.xml for [(plate id, z, gcode)], as Orca writes it."""
+    mode = "SingleExtruder" if single_filament else "MultiAsSingle"
+    lines = ['<?xml version="1.0" encoding="utf-8"?>', "<custom_gcodes_per_layer>"]
+    for plate in sorted({m[0] for m in markers}):
+        lines += ["<plate>", f'<plate_info id="{plate}"/>']
+        for _, z, gcode in (m for m in markers if m[0] == plate):
+            g = quoteattr(gcode)
+            lines.append(f'<layer top_z="{z:g}" type="{CUSTOM}" extruder="1" color="" '
+                         f"extra={g} gcode={g}/>")
+        lines += [f'<mode value="{mode}"/>', "</plate>"]
+    lines.append("</custom_gcodes_per_layer>")
+    return "\n".join(lines) + "\n"
+
+
+def repack(src, dst, carry, markers, single_filament):
+    """Orca's exported 3MF minus its presets, plus `carry` on every object and
+    the layer `markers`. Raises ValueError if the objects can't be found."""
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
+        names = zin.namelist()
+        if MODEL_SETTINGS not in names:
+            raise ValueError(f"Orca's export has no {MODEL_SETTINGS}")
+        for name in names:
+            if name in (PROJECT_SETTINGS, LAYER_GCODE):
+                continue
+            data = zin.read(name)
+            if name == MODEL_SETTINGS and carry:
+                add = "".join(f"\n    <metadata key={quoteattr(k)} value={quoteattr(str(v))}/>"
+                              for k, v in carry.items())
+                text, n = re.subn(r'(<object id="\d+"[^>]*>)', lambda m: m.group(1) + add,
+                                  data.decode())
+                if not n:
+                    raise ValueError(f"no objects in {MODEL_SETTINGS}")
+                data = text.encode()
+            zout.writestr(name, data)
+        if markers:
+            zout.writestr(LAYER_GCODE, marker_xml(markers, single_filament))
+
+
+# ---------------------------------------------------------------- running Orca
+
+def run_orca(orca, tmp, flat, words, model):
+    """Run the CLI in `tmp` (it drops a log in its cwd). The CompletedProcess."""
+    cmd = [orca, "--datadir", str(tmp / "data"), *write_presets(tmp, flat), *words,
+           str(pathlib.Path(model).resolve())]
+    return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=TIMEOUT_S)
+
+
+def slice_plates(orca, tmp, flat, arrange, model):
+    """Slice into tmp/out: (run, result.json, [plate G-code paths in order])."""
+    out = tmp / "out"
+    out.mkdir()
+    run = run_orca(orca, tmp, flat, [*arrange, "--slice", "0", "--outputdir", str(out)], model)
+    result = {}
+    rj = out / "result.json"
+    if rj.is_file():
+        try:
+            result = json.loads(rj.read_text())
+        except ValueError:
+            pass
+    gcodes = sorted(out.glob("plate_*.gcode"), key=plate_id)
+    return run, result, gcodes
+
+
+def plate_id(gcode):
+    return int(re.sub(r"\D", "", pathlib.Path(gcode).stem) or 0)
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -338,6 +654,7 @@ def run_check():
     say(f"  printer   {names['printer']}")
     say(f"  filament  {names['filament']}")
     say(f"  process   {names['process']}")
+    say(f"  plate     {overrides.get('curr_bed_type', BED_TYPE)}")
     if overrides:
         say("  override  " + " ".join(f"{k}={v}" for k, v in overrides.items()))
     for n in notes:
@@ -348,6 +665,7 @@ def run_check():
         say("  slicer    SKIPPED: OrcaSlicer not found (set ORCA=/path/to/OrcaSlicer)")
         return 0
 
+    arrange = arrange_words(orca)
     index = index_presets()
     flat = {}
     for key, kind in KINDS.items():
@@ -361,41 +679,20 @@ def run_check():
             fail(f"no {kind} preset named '{missing[0]}' in {ORCA_CONFIG} or {REPO_PRESETS}")
         flat[key] = fl
     make_compatible(flat)
-    apply_overrides(flat, overrides)
+    # The plate type goes in like an override, so it is checked in the
+    # G-code the same way, but it isn't listed as one.
+    plain = copy.deepcopy(flat)
+    apply_overrides(plain, {"curr_bed_type": overrides.get("curr_bed_type", BED_TYPE)})
+    checked = {"curr_bed_type": BED_TYPE, **overrides}
+    apply_overrides(flat, checked)
 
     with tempfile.TemporaryDirectory(prefix="orca_check_") as tmp:
         tmp = pathlib.Path(tmp)
-        files = {}
-        for key in ("printer", "process"):
-            files[key] = tmp / f"{key}.json"
-            files[key].write_text(json.dumps(flat[key], indent=1))
-        fil_files = []
-        for i, f in enumerate(flat["filament"]):
-            fil_files.append(tmp / f"filament_{i}.json")
-            fil_files[-1].write_text(json.dumps(f, indent=1))
-        out = tmp / "out"
-        out.mkdir()
-        cmd = [orca, "--datadir", str(tmp / "data"),
-               "--load-settings", f"{files['printer']};{files['process']}",
-               "--load-filaments", ";".join(map(str, fil_files)),
-               "--arrange", "1", "--slice", "0", "--outputdir", str(out),
-               str(model.resolve())]
         try:
-            run = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True,
-                                 timeout=TIMEOUT_S)   # cwd: Orca drops a log there
+            run, result, gcodes = slice_plates(orca, tmp, flat, arrange, model)
         except subprocess.TimeoutExpired:
             say(f"  slicer    FAILED: no result after {TIMEOUT_S // 60} min")
             return 1
-
-        result = {}
-        rj = out / "result.json"
-        if rj.is_file():
-            try:
-                result = json.loads(rj.read_text())
-            except ValueError:
-                pass
-        gcodes = sorted(out.glob("plate_*.gcode"),
-                        key=lambda p: int(re.sub(r"\D", "", p.stem) or 0))
         if result.get("return_code", run.returncode) != 0 or not gcodes:
             err = result.get("error_string") or "no G-code produced"
             say(f"  slicer    FAILED: {err}")
@@ -409,6 +706,9 @@ def run_check():
             return 1
 
         plates = [gcode_summary(g) for g in gcodes]
+        for p, g in zip(plates, gcodes):
+            p["layers"] = layer_times(g, p["time"])
+            p["id"] = plate_id(g)
         warnings = [w.strip() for pl in result.get("sliced_plates", [])
                     for w in str(pl.get("warning_message", "")).split("\n") if w.strip()]
 
@@ -420,11 +720,16 @@ def run_check():
         per_plate = "  [" + ", ".join(f"plate {i + 1}: {fmt_time(p['time'])}, {p['grams']:.0f} g"
                                       for i, p in enumerate(plates)) + "]"
     say(f"  estimate  {fmt_time(total_t)}, {total_g:.1f} g ({total_m:.1f} m){per_plate}")
+    if total_t <= 0 or total_g <= 0:
+        say("  slicer    FAILED: no time or filament in the G-code. Either the plate "
+            "came out empty, or this Orca build writes its statistics somewhere "
+            "gcode_summary() doesn't look")
+        return 1
 
     # Every override must show up in the G-code's config, or it didn't take.
     bad = []
     cfg = plates[0]["config"]
-    for k, v in overrides.items():
+    for k, v in checked.items():
         if k not in cfg:
             bad.append(f"{k}: not an Orca setting")
         elif not same_value(v, cfg[k]):
@@ -447,6 +752,83 @@ def run_check():
         return 1
     if not accepted:
         say("  slicer    OK, no warnings")
+
+    aux, why = decide_aux(flat, overrides, plates)
+    say(f"  aux fan   {why}")
+    if model.suffix.lower() != ".3mf":
+        say("  3mf       nothing written: only a 3MF can carry settings")
+        return 0
+    return write_3mf(orca, model, flat, plain, arrange, overrides, aux, plates,
+                     (total_t, total_g))
+
+
+def write_3mf(orca, model, flat, plain, arrange, overrides, aux, plates, totals):
+    """Replace the model's 3MF with one carrying its own settings (see "the
+    3MF" above), proved by slicing it with the plain presets. 0, or 1."""
+    carry = {k: v for k, v in overrides.items()
+             if k not in (AUX_KEY, "curr_bed_type") and owner_kind(flat, k) == "process"}
+    left = [k for k in overrides if k != AUX_KEY and k not in carry]
+    markers = []
+    if aux is not None:
+        at = fans_off_layers(flat["filament"]) + 1
+        markers = [(p["id"], p["layers"][at][0], aux_gcode(aux))
+                   for p in plates if len(p["layers"]) > at]
+
+    with tempfile.TemporaryDirectory(prefix="orca_check_") as tmp:
+        tmp = pathlib.Path(tmp)
+        exported, final = tmp / "exported.3mf", tmp / "final.3mf"
+        try:
+            run = run_orca(orca, tmp, flat, [*arrange, "--export-3mf", str(exported)], model)
+        except subprocess.TimeoutExpired:
+            say(f"  3mf       FAILED: Orca wrote nothing in {TIMEOUT_S // 60} min")
+            return 1
+        if run.returncode != 0 or not exported.is_file():
+            say("  3mf       FAILED: Orca didn't write it")
+            for line in (run.stdout + run.stderr).strip().splitlines()[-4:]:
+                say(f"            | {line}")
+            return 1
+        try:
+            repack(exported, final, carry, markers, len(flat["filament"]) == 1)
+        except ValueError as e:
+            say(f"  3mf       FAILED: {e}")
+            return 1
+
+        if carry:
+            say("  3mf       on each object: " + " ".join(f"{k}={v}" for k, v in carry.items()))
+        for _, z, gcode in markers[:1]:
+            say(f"  3mf       marker at z {z:g}: {gcode.split(' ;')[0]}"
+                + (f" (and on {len(markers) - 1} more plates)" if len(markers) > 1 else ""))
+        if left:
+            say("  3mf       can't carry (a filament or printer setting, or the plate): "
+                + " ".join(f"{k}={overrides[k]}" for k in left))
+
+        # Proof: the plain presets plus this 3MF must print what was checked.
+        if carry:
+            sub = tmp / "travel"
+            sub.mkdir()
+            try:
+                run, result, gcodes = slice_plates(orca, sub, plain, [], final)
+            except subprocess.TimeoutExpired:
+                say("  3mf       FAILED: re-slicing it with the plain presets timed out")
+                return 1
+            got = [gcode_summary(g) for g in gcodes]
+            t, g = sum(p["time"] for p in got), sum(p["grams"] for p in got)
+            want_t, want_g = totals
+            if (result.get("return_code", run.returncode) != 0 or not got
+                    or abs(t - want_t) > max(0.01 * want_t, 30)
+                    or abs(g - want_g) > max(0.01 * want_g, 0.2)):
+                say(f"  3mf       FAILED: with the plain presets it slices to {fmt_time(t)}, "
+                    f"{g:.1f} g, not {fmt_time(want_t)}, {want_g:.1f} g. One of "
+                    f"{', '.join(carry)} isn't a per-object setting.")
+                return 1
+            say("  3mf       checked: the plain presets plus this 3MF slice the same")
+
+        # Copy next to the model first: tmp may be another filesystem, and the
+        # swap must be one rename so a half-written 3MF never shows.
+        staged = model.with_name(model.name + ".part")
+        shutil.copyfile(final, staged)
+        os.replace(staged, model)
+    say("  3mf       written with no presets in it: it opens with whatever you have selected")
     return 0
 
 

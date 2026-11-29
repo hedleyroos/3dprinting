@@ -309,3 +309,17 @@ extension adapter (about 35 mm) would centre it; mention this to the user and do
     each tip, so each strand now ends in a quarter-ellipse cap over its last `tip_round` = 2.5 mm, sampled
     every 0.25 mm. A pair stays one piece until its last 0.15 mm. The edge-climb assert stops where the caps
     begin (the cap's upper side turns up, not over); a facet scan of the top 20 mm finds nothing past 45°.
+- **2026-11-29: the globe is printed.**
+  - The side that faced the Q2's aux fan (the big side blower) came out fuzzy and ridged. The PLA preset
+    ran that fan at 40% for the whole 14 h, and Orca never varies it with layer time.
+  - The fix is repo-wide, in `orca_check.py`:
+    - the aux fan is now chosen per model from the slice's layer times;
+    - the presets keep it at 0;
+    - the 3MF carries the model's own settings with no preset names: the globe's 4 walls and 8 mm
+      brim sit on the object, and the aux fan is a G-code marker (`M106 P2 S0` at z 0.6);
+    - the hub and gauges carry `layer_height=0.12` by key, since a preset name doesn't travel.
+  - The globe now comes out **off**: none of its layers is under 15 s, and the shortest is 14 s at the tips.
+  - The hub and the gauges are off too.
+  - The coupon is **on** (63% of its layers are under 15 s, since it is a 90° wedge). Put
+    `additional_cooling_fan_speed=0` on the coupon's settings if it is reprinted to judge the globe's finish.
+  - The hairs at some joints in the middle rows are stringing on travel moves. They are not fixed here.

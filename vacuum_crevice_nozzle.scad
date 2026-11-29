@@ -64,6 +64,9 @@
 //   (filament "Creality ABS @Q2 0.4").
 // ORCA: printer="Qidi Q2 0.4 nozzle @Q2 0.4" process="0.20mm Strong @Q2 0.4"
 // ORCA: filament="SUNLU PLA+ 2.0 @Q2 0.4"
+// The 5 walls are what keep the nose airtight: named here so they travel
+// in the 3MF (a preset name doesn't).
+// ORCA: wall_loops=5
 // ORCA: note="PLA+: vacuum with the chamber cold (PLA softens ~60 C, chamber runs 65 C)"
 //
 // ASSEMBLY AND TUNING

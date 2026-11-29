@@ -68,9 +68,35 @@ warning. It runs the same OrcaSlicer build as the GUI, and handles the CLI's qui
   list `Qidi Q2 0.4 nozzle` as compatible, so the script lists the printer by name on the
   flattened copies.
 - **It writes a log file into the current folder**, so the script runs it in a temporary one.
+- **Its plate defaults to the cool plate** (35 °C bed). The script sets `High Temp Plate`, the
+  smooth PEI plate the GUI uses, so both the check and the project 3MF get the right bed.
+  `curr_bed_type=...` on a model's `ORCA:` line changes it.
+- **2.6 writes the time and filament after the config block**, where 2.5 wrote them before it. The
+  script reads both, and fails a check that reports no time or filament rather than passing an empty
+  plate.
 
-The CLI's bed type defaults to the cool plate, so the G-code's bed temperature isn't what you'd
-print with; time and filament don't depend on it.
+The script uses the 2.6.0-dev AppImage, the build the GUI runs (`~/.config/OrcaSlicer/OrcaSlicer.conf`),
+and falls back to 2.5.
+
+**The 3MF it leaves carries the model's needs, not these presets.** After a clean slice, Orca writes
+the 3MF again, and the script strips Orca's preset block out of it. No preset names, speeds or
+temperatures go in, so it opens with whatever printer, filament and process are selected, yours or
+anyone else's. What does go in:
+
+- The `ORCA:` line's process overrides, on each object (`Metadata/model_settings.config`). Orca keeps
+  them even on a geometry-only import. A setting that matters for the model goes on the `ORCA:` line
+  by key, because a process preset's name doesn't travel.
+- The aux-fan speed, as a custom G-code marker on the plate (`Metadata/custom_gcode_per_layer.xml`),
+  one layer after the fans come on. Orca loads it when the 3MF is opened as a project.
+
+When objects carry settings, the script slices the new 3MF again with the plain presets and requires
+the same time and filament as the check. `make CHECK=0` leaves a plain geometry-only 3MF.
+
+**The aux fan is decided per model.** The Q2's side blower runs at one speed all print. On a big print
+it roughs up the side it blows on, so `SUNLU PLA+ 2.0 @Q2 0.4` keeps it at 0, like `Generic PLA @Q2
+0.4`. For PLA the check turns it on at 40% only when at least 10% of the layers take under 15 s, and
+puts that in the 3MF as `M106 P2 S102` (or `S0`). The part fan runs at 100% on every layer either way.
+`additional_cooling_fan_speed=...` on the `ORCA:` line forces a value.
 
 ## Notes
 

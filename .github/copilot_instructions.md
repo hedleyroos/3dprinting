@@ -148,6 +148,26 @@ that don't fit the printer, all of which a model can pass a 45° overhang check 
   prints the presets, the estimated print time and filament, and Orca's verdict. Any Orca
   warning or failure fails the export, and the 3MF is deleted. A new Makefile must do the same.
   `CHECK=0` skips the check for a quick export; `make -j4` slices several models at once.
+- **The 3MF carries what the model needs, not whose presets it uses.** It holds no preset names, speeds
+  or temperatures, so anyone opens it with their own printer, filament and process.
+  - The `ORCA:` line's process overrides (walls, brim, infill, layer height, …) go on each object, and
+    Orca applies them on top of any presets.
+  - The aux-fan speed goes in as a layer G-code marker.
+  - So **name every setting that matters by key**, e.g. `wall_loops=5` or `layer_height=0.12`. A
+    process preset's name doesn't travel.
+  - Filament and printer overrides can't be carried, and the report says so.
+  - When objects carry settings, the check slices the new 3MF again with the plain presets and requires
+    the same time and filament.
+  - `CHECK=0` leaves a plain, geometry-only 3MF.
+- **The aux fan is decided per model.** The Q2's side blower runs at one speed for the whole print, and
+  on a big print it roughs up the side it blows on (seen on the lamp-shade globe). The PLA presets keep it
+  at 0. For PLA, the check turns it on (40%) only when at least 10% of the layers take under 15 s, i.e.
+  small parts, and reports why. `additional_cooling_fan_speed=…` on the `ORCA:` line forces a value.
+  - The speed travels as an `M106 P2` marker one layer after the fans come on. P2 is the aux fan on
+    Qidi and Bambu printers.
+  - Orca loads the marker when the 3MF is opened as a project, not on a geometry-only import.
+  - It is a filament setting, so it can't differ between objects. A plate mixing small and large parts
+    gets one value, so split such parts across plates.
 - **A model isn't done until it passes.** Fix the geometry rather than switching supports on,
   unless the design needs them; then say so with `enable_support=1` on the `ORCA:` line. A
   warning that is genuinely fine (e.g. a bridge the printer handles) can be accepted with

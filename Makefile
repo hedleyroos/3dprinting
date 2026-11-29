@@ -33,6 +33,13 @@
 # (see orca_check.py); a model without them is sliced with the
 # everyday defaults, and the report says so.
 #
+# A 3MF that passes is rewritten to carry what the MODEL needs: the
+# ORCA line's walls, brim, infill, layer height... on each object, and
+# the aux-fan speed the check picks as a layer G-code marker. It holds
+# no preset names, so it opens with whatever printer, filament and
+# process are selected, yours or anyone's. CHECK=0 skips the check and
+# leaves a plain, geometry-only 3MF.
+#
 # Slicing takes seconds to a minute or two per model, so for the whole
 # repo run several at once, or skip the check for a quick export:
 #

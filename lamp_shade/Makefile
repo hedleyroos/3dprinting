@@ -39,11 +39,13 @@ OUTDIR   ?= .
 RENDERS  := renders
 
 # The thread parts print fine and strong: 0.12 mm layers, 4 walls,
-# 40 % infill. No brim: the scad's 8 mm brim is for the tall globe.
+# 40 % infill. The layer height is set by key as well as by the preset,
+# because only keys travel in the 3MF. No brim: the scad's 8 mm brim
+# is for the tall globe.
 # No ironing (the Detail preset irons top faces): it would blur the
 # gauge labels, and the hub's top faces are hidden under the globe's
 # neck. It never touches the thread flanks, so the fit is the same.
-DETAIL   := --set 'process=0.12mm Detail @Q2 0.4' --set wall_loops=4 \
+DETAIL   := --set 'process=0.12mm Detail @Q2 0.4' --set layer_height=0.12 --set wall_loops=4 \
             --set sparse_infill_density=40% --set brim_type=no_brim \
             --set 'ironing_type=no ironing'
 SET_gauges := $(DETAIL)
