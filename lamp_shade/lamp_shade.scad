@@ -26,7 +26,7 @@
 //     hub's flange, at z = hub_flange_t.
 //
 // The lattice ("kissing strands"). N ribbon-section strands run from
-// the neck band to the rim collar. Along the profile they use the
+// the neck band to the open top. Along the profile they use the
 // conformal coordinate u = integral(ds / r): a curve that crosses the
 // meridians at a constant angle is a straight line in (u, theta), and
 // cells keep their shape as the radius shrinks. Strand j sits at
@@ -36,8 +36,10 @@
 // Odd strands run in antiphase, so neighbours touch ("kiss") once per
 // wave, which gives staggered lens-shaped cells. T is the twist and
 // Phi the wave's phase; both advance at a rate k(u) that the overhang
-// rule allows (see LATTICE below), so on the 45 deg cones k = 0 and the
-// strands run straight down the meridians.
+// rule allows (see LATTICE below): k = 0 on the 48 deg lower cone,
+// where the strands run straight down the meridians into the solid neck
+// cone, and about 0.6 on the 56 deg upper cone, where they keep waving.
+// They end at the top in merged pairs, a zigzag crown with no collar.
 //
 // Printing (SUNLU PLA+ black, Qidi Q2, no supports):
 //   * gauges, hub: flat, 0.12 mm layers, 4 walls, 40 % infill, no brim.
@@ -106,19 +108,21 @@ gthread_lead_in  = 1;      // Chamfer at the hub's top and the neck's mouth
 /* [Globe shape] */
 // Profile of the lattice's mid-surface, bottom to top: vertical neck
 // band, a fillet, a cone flaring out, the belly (part of an ellipse,
-// tangent to both cones), a cone closing in, a fillet, a vertical rim
-// collar with a rounded top.
+// tangent to both cones), and a steeper cone closing in to the open top,
+// where the strands stop in merged pairs (see THE TOP, below).
 globe_d          = 200;    // Outside diameter at the equator
 belly_b          = 70;     // Vertical semi-axis of the belly ellipse
-cone_angle       = 48;     // Slope of both cones from horizontal. 3 deg over the
-                           // 45 deg limit: room to close the rim slots in pointed
-                           // arches (below), and margin on the steepest part
+cone_angle       = 48;     // Slope of the lower cone from horizontal: 3 deg over
+                           // the 45 deg limit, margin on the steepest part
+top_slope        = 56;     // Slope of the upper cone. On a slope beta a strand may
+                           // lean up to acos(sin e / sin beta) from the meridian:
+                           // 27 deg here, so the strands keep waving to the top
+top_d            = 120;    // Opening at the top, across the strands' outside
+tip_round        = 2.5;    // Each strand's end at the top is a rounded cap this
+                           // long (along the profile): no sharp edges to grip
 neck_od          = 66;     // Neck band outside diameter: 5.7 mm of wall behind the
                            // thread, where a knocked-over lamp bends the mount
 neck_fillet      = 8;      // Blend radius, neck band to lower cone
-rim_d            = 70;     // Opening at the top (inside diameter)
-rim_h            = 5;      // Straight part of the rim collar
-rim_fillet       = 8;      // Blend radius, upper cone to rim collar
 profile_step     = 1.5;    // Sampling step along the profile (and the strands)
 
 /* [Lattice] */
@@ -130,7 +134,7 @@ kiss_overlap     = 1.8;    // Neighbours overlap this much where they kiss (equa
                            // 1.8 makes merged nodes (the joints that hold the lattice
                            // together); 0.8 was a bare touch
 slot_min         = 0.8;    // Narrower slots than this are filled: the solid neck
-                           // cone and rim collar run out to where slots reach it
+                           // cone runs out to where the slots reach it
 twist_dir        = 1;      // [1, -1] Which way the lattice leans
 sector           = 360;    // Strands drawn (deg); 60 for a quick preview
 
@@ -238,12 +242,12 @@ function pitch_label(p) = p == round(p) ? str(p, ".0") : str(p);
 // Mid-surface of the shell. Each sample is [r, z, delta, seg], delta
 // the tangent's direction from +r towards +z (90 = straight up, under
 // 90 = flaring out, over 90 = closing in), seg the piece it lies on.
-SEG_NECK = 0; SEG_F1 = 1; SEG_CONE1 = 2; SEG_BELLY = 3; SEG_CONE2 = 4; SEG_F2 = 5; SEG_RIM = 6;
+SEG_NECK = 0; SEG_F1 = 1; SEG_CONE1 = 2; SEG_BELLY = 3; SEG_CONE2 = 4;
 
 // The strands' outside sits 0.1 inside the neck band's, so the two
 // never share a surface.
 r_neck  = neck_od / 2 - strand_t / 2 - 0.1;
-r_top   = rim_d / 2 + strand_t / 2;
+r_top   = top_d / 2 - strand_t / 2;
 ell_a   = globe_d / 2 - strand_t / 2;
 ell_b   = belly_b;
 cc      = cone_angle;
@@ -251,23 +255,28 @@ cc      = cone_angle;
 // Lower fillet: centre to the right of the neck band's top.
 f1_c    = [r_neck + neck_fillet, gthread_len];
 f1_end  = f1_c + neck_fillet * [-sin(cc), cos(cc)];
-// The belly ellipse meets each cone where its slope equals the cone's.
+// The belly ellipse meets each cone where its slope equals the cone's
+// (parameter ell_t below the equator, ell_t2 above).
 ell_t   = atan(ell_b / (ell_a * tan(cc)));
+ell_t2  = atan(ell_b / (ell_a * tan(top_slope)));
 cone1_L = (ell_a * cos(ell_t) - f1_end.x) / cos(cc);
 ell_zc  = f1_end.y + cone1_L * sin(cc) + ell_b * sin(ell_t);
 ell_lo  = [ell_a * cos(ell_t), ell_zc - ell_b * sin(ell_t)];
-ell_hi  = [ell_a * cos(ell_t), ell_zc + ell_b * sin(ell_t)];
-// Upper fillet: ends vertical at r_top; its start lies on the upper cone.
-f2_x0   = r_top + rim_fillet - rim_fillet * sin(cc);
-cone2_L = (ell_hi.x - f2_x0) / cos(cc);
-f2_c    = [r_top + rim_fillet, ell_hi.y + cone2_L * sin(cc) + rim_fillet * cos(cc)];
-f2_beg  = [f2_x0, f2_c.y - rim_fillet * cos(cc)];
-z_rim0  = f2_c.y;
-z_rim1  = z_rim0 + rim_h;
-globe_h = z_rim1 + strand_t / 2 + 0.3;          // top of the rim bead
+ell_hi  = [ell_a * cos(ell_t2), ell_zc + ell_b * sin(ell_t2)];
+// Upper cone, in to the top at r_top, where the strands end in rounded
+// caps (see THE TOP). The caps are sampled finely; the profile runs on
+// top_ext past the top only so the measurements there have a neighbour.
+cone2_dir = [-cos(top_slope), sin(top_slope)];
+cone2_L = (ell_hi.x - r_top) / cos(top_slope);
+p_top   = ell_hi + cone2_L * cone2_dir;
+p_cap   = p_top - tip_round * cone2_dir;              // where the caps start
+z_top   = p_top.y;
+top_ext = 1.5;
+p_ext   = p_top + top_ext * cone2_dir;
+globe_h = z_top + strand_t / 2;                       // allowance for the caps
 
-function seg_line(p0, p1, d, seg) =
-    let (n = max(1, ceil(norm(p1 - p0) / profile_step)))
+function seg_line(p0, p1, d, seg, step = profile_step) =
+    let (n = max(1, ceil(norm(p1 - p0) / step)))
     [ for (i = [0 : n - 1]) let (t = i / n) [p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t, d, seg] ];
 function seg_arc(c, R, d0, d1, seg) =
     let (n = max(1, ceil(abs(d1 - d0) * PI / 180 * R / profile_step)))
@@ -281,12 +290,13 @@ prof = concat(
     seg_line([r_neck, 0], [r_neck, gthread_len], 90, SEG_NECK),
     seg_arc(f1_c, neck_fillet, 90, cc, SEG_F1),
     seg_line(f1_end, ell_lo, cc, SEG_CONE1),
-    seg_ellipse(-ell_t, ell_t, SEG_BELLY),
-    seg_line(ell_hi, f2_beg, 180 - cc, SEG_CONE2),
-    seg_arc(f2_c, rim_fillet, 180 - cc, 90, SEG_F2),
-    seg_line([r_top, z_rim0], [r_top, z_rim1], 90, SEG_RIM),
-    [[r_top, z_rim1, 90, SEG_RIM]]);
+    seg_ellipse(-ell_t, ell_t2, SEG_BELLY),
+    seg_line(ell_hi, p_cap, 180 - top_slope, SEG_CONE2),
+    seg_line(p_cap, p_top, 180 - top_slope, SEG_CONE2, step = 0.25),
+    seg_line(p_top, p_ext, 180 - top_slope, SEG_CONE2),
+    [[p_ext.x, p_ext.y, 180 - top_slope, SEG_CONE2]]);
 np = len(prof);
+i_top = [ for (i = [0 : np - 1]) if (abs(prof[i].y - z_top) < 1e-9) i ][0];
 
 prof_ds = [0, for (i = [1 : np - 1]) norm([prof[i].x - prof[i - 1].x, prof[i].y - prof[i - 1].y])];
 prof_du = [0, for (i = [1 : np - 1]) prof_ds[i] / ((prof[i].x + prof[i - 1].x) / 2)];
@@ -322,21 +332,25 @@ A_rad = (2 * PI / N - (strand_w - kiss_overlap) / ell_a) / 2;
 e_d = e_min + e_margin;
 function slack(b) = let (c = sin(e_d) / sin(b)) c >= 1 ? 0 : tan(acos(c));
 slack90 = slack(90);
-prof_k  = [ for (p = prof) p[3] == SEG_BELLY ? slack(slope(p[2])) / slack90 : 0 ];
+// The strands wave on the belly and the upper cone. On the lower cone
+// they run straight into the solid neck cone.
+prof_k  = [ for (p = prof) p[3] == SEG_BELLY || p[3] == SEG_CONE2
+                           ? slack(slope(p[2])) / slack90 : 0 ];
 
 // k integrated over u: twist and phase both advance in proportion.
 prof_K  = cumsum([0, for (i = [1 : np - 1]) (prof_k[i] + prof_k[i - 1]) / 2 * prof_du[i]]);
-K_tot   = prof_K[np - 1];
+K_top   = prof_K[i_top];
 
-// The wave's phase must END on a whole number of half-waves (sin = 0)
-// at both cones, so the strands straighten onto evenly spaced
-// meridians there, not into pairs. The steepest wave the budget allows
-// with the full twist has rate Phi0' = (slack90 - tan alpha0) / A; take
-// the nearest whole number of half-waves. Fewer: a gentler wave. More:
-// a steeper wave, paid for with less twist.
+// The phase starts at 0 (sin = 0) where the strands leave the lower
+// cone, so they come off it evenly spaced, and must END on a kiss
+// (sin = +-1) at the top, so every other pair meets there: a whole
+// number of half-waves plus a quarter wave. The steepest wave the budget
+// allows with the full twist has rate Phi0' = (slack90 - tan alpha0) / A;
+// take the nearest count. Fewer: a gentler wave. More: a steeper wave,
+// paid for with less twist.
 phi_rate0  = (slack90 - tan(alpha0)) / A_rad;          // rad per unit u
-half_waves = max(1, round(phi_rate0 * K_tot / PI));
-phi_rate   = half_waves * PI / K_tot;
+half_waves = max(0, round(phi_rate0 * K_top / PI - 0.5)) + 0.5;
+phi_rate   = half_waves * PI / K_top;
 alpha_eff  = phi_rate <= phi_rate0 ? alpha0 : atan(slack90 - A_rad * phi_rate);
 lambda_u   = 2 * PI / phi_rate;                       // wavelength at k = 1
 
@@ -350,46 +364,29 @@ A_deg    = A_rad * 180 / PI;
 function strand_theta(q, i) =
     360 * q / N + twist_dir * (prof_T[i] + (q == 0 ? 1 : -1) * A_deg * sin(prof_Phi[i]));
 
-// Strands start buried in the neck band and end buried in the rim collar.
+// Strands start buried in the neck band and end at the top in caps.
 strand_i0 = [ for (i = [0 : np - 1]) if (prof[i].y >= gthread_len - 2) i ][0];
-strand_i1 = np - 2;
+strand_i1 = i_top;
+// Cap: the section shrinks as a quarter ellipse over the last tip_round,
+// to a 0.3 mm stub. Each strand rounds off on its own; a pair, 1.4 mm
+// apart at the top, stays one piece until its last 0.15 mm.
+function tip_f(i) =
+    let (d = i > i_top ? 0 : norm([prof[i].x - p_top.x, prof[i].y - p_top.y]))
+    d >= tip_round ? 1 : max(0.08, sqrt(1 - (1 - d / tip_round) ^ 2));
+i_cap = [ for (i = [0 : np - 1]) if (tip_f(i) < 1) i ][0];
 
-// Solid shells: where the strands are closer than slot_min apart they are
-// one solid cone, at the neck and at the rim. A spacing 2 pi r / N fits a
-// strand plus a slot_min slot at r_fuse.
+// Solid neck cone: where the strands are closer than slot_min apart they
+// are one solid cone. A spacing 2 pi r / N fits a strand plus a slot_min
+// slot at r_fuse. The neck fillet is always solid.
 r_fuse   = (strand_w + slot_min) * N / (2 * PI);
-// The neck fillet and the rim collar are always solid.
 shell_lo = [ for (i = [0 : np - 1])
              if (prof[i][3] <= SEG_F1 || (prof[i][3] == SEG_CONE1 && prof[i].x < r_fuse)) i ];
-shell_hi = [ for (i = [0 : np - 1])
-             if (prof[i][3] >= SEG_F2 || (prof[i][3] == SEG_CONE2 && prof[i].x < r_fuse)) i ];
 
-// POINTED ARCHES under the rim collar. Where the collar starts, the gaps
-// between the ribs must already be closed. Each gap the collar fills in a
-// single layer is an overhang island, and 56 of them in one layer pass
-// Orca's limit of 100, which switches its floating-region check off for
-// the whole model (the canary then passes). Two kinds of gap:
-//   * the open slots: the ribs widen over arch_len below the collar, so
-//     each slot closes in a pointed arch, its sides flaring no more than
-//     the overhang rule allows on a cone_angle slope;
-//   * the grooves where two elliptical ribs meet: they widen until they
-//     overlap arch_fill times their spacing, which leaves grooves shallower
-//     than the 0.35 mm a 0.2 mm layer may step out (Orca's 30 deg threshold),
-//     less the 0.18 mm the cone itself steps in per layer. The collar is
-//     0.1 thinner than the ribs, so it never stands proud of their crests.
-arch_fill = 2.0;
-prof_s   = cumsum(prof_ds);
-i_hs     = shell_hi[0];                                   // collar's first sample
-sp_hs    = 2 * PI * prof[i_hs].x / N;                     // rib spacing there
-slot_hs  = sp_hs - strand_w;                              // slot width there
-arch_tan = tan(acos(sin(e_d) / sin(cone_angle)));         // widest flare per side
-arch_add = max(0, arch_fill * sp_hs - strand_w);
-arch_len = arch_add / 2 / arch_tan * 1.5;
-// Groove depth the collar fills, each face: half the strand less the
-// ribs' joint half-thickness, less the collar's 0.05 inset.
-arch_groove = strand_t / 2 * (1 - sqrt(1 - (sp_hs / (strand_w + arch_add)) ^ 2)) - 0.05;
-function strand_wid(i) =
-    strand_w + arch_add * min(1, max(0, (prof_s[i] - (prof_s[i_hs] - arch_len)) / arch_len));
+// THE TOP. No collar: the phase ends on a kiss at z_top, so every other
+// pair of strands is merged there, and that joint, rounded off, is a
+// tip. Between the tips the other pairs, which met half a wave lower,
+// open into V notches. The top edge is a zigzag of merged joints: a
+// closed hoop, and nothing in it starts in mid-air.
 
 // Centreline point of strand q at sample i.
 function strand_pt(q, i) =
@@ -408,12 +405,15 @@ function strand_frame(q, i) =
     [P, n, cross(n, t)];
 
 // --- Measured from the sampled strands (for the asserts) ----
-// The centreline and both edges (+-width/2 along b) of each strand: an
-// edge that flares, as in the arches, climbs less steeply than the centre.
-function strand_line(q, side) = [ for (i = [strand_i0 : strand_i1])
-    let (f = strand_frame(q, i)) f[0] + side * strand_wid(i) / 2 * f[2] ];
+// The centreline and both edges (+-width/2 along b) of each strand: where
+// a strand leans, its edges climb less steeply than its centre. The edges
+// stop where the caps begin: there the upper edge curls over towards the
+// end, a face turned up, not an overhang (the facet scan checks the caps).
+function strand_line(q, side, i1) = [ for (i = [strand_i0 : i1])
+    let (f = strand_frame(q, i)) f[0] + side * strand_w / 2 * f[2] ];
 function seg_sin_e(P) = [ for (i = [1 : len(P) - 1]) let (d = P[i] - P[i - 1]) d.z / norm(d) ];
-min_sin_e = min([ for (q = [0, 1], side = [-1, 0, 1]) min(seg_sin_e(strand_line(q, side))) ]);
+min_sin_e = min([ for (q = [0, 1], side = [-1, 0, 1])
+                  min(seg_sin_e(strand_line(q, side, side == 0 ? strand_i1 : i_cap))) ]);
 
 // Centre-to-centre gaps between neighbours, across the strands: the arc
 // between them along the parallel, times cos(lean). Both pairs, 0-1 and
@@ -434,6 +434,16 @@ min_overlap = strand_w - max(kiss_gaps);
 first_kiss_z = min([ for (g = [gaps01, gaps12]) for (m = [1 : len(g) - 2])
                      if (g[m] <= g[m - 1] && g[m] <= g[m + 1]) prof[belly_i[m]].y ]);
 max_lens    = max(concat(gaps01, gaps12)) - strand_w;
+
+// The top: how far the tips' pairs overlap, how wide the notches open
+// between them, and how deep the notches run (down to the other pairs'
+// last kiss).
+tip_merge = strand_w - min(gap01(i_top), gap12(i_top));
+notch_w   = max(gap01(i_top), gap12(i_top)) - strand_w;
+notch_g   = gap01(i_top) > gap12(i_top) ? gaps01 : gaps12;
+notch_d   = z_top - max([ for (m = [1 : len(notch_g) - 2])
+                          if (notch_g[m] <= notch_g[m - 1] && notch_g[m] <= notch_g[m + 1]
+                              && prof[belly_i[m]].y < z_top - 1) prof[belly_i[m]].y ]);
 
 // --- Lamp phantoms (holder frame) ----------------------------
 bulb_z0    = holder_top_h - bulb_insert;              // cap end
@@ -488,15 +498,11 @@ assert(r_neck - strand_t / 2 > gf_maj_r + 0.5, "Neck: the thread would cut the s
 // Lattice: measured from the sampled strands, not the formulas
 assert(min_sin_e >= sin(e_min) - 1e-9,
        str("A strand segment climbs at only ", asin(min_sin_e), " deg (e_min ", e_min, ")"));
-assert(cone_angle > e_d, "cone_angle must exceed e_min + e_margin, or the rim slots can't arch shut");
-// (Conservative: sliced in OpenSCAD, a collar this formula put at 0.43 mm
-// stepped 0.351 mm past the layer below; at 0.33 mm it left no overhang.)
-assert(arch_groove + 0.2 / tan(cone_angle) <= 0.346,
-       str("Rim collar steps ", arch_groove + 0.2 / tan(cone_angle),
-           " mm past the layer below; Orca counts it as an overhang. Raise arch_fill"));
-assert(prof[i_hs][3] != SEG_CONE2 || prof_k[[ for (i = [0 : np - 1])
-           if (prof_s[i] >= prof_s[i_hs] - arch_len) i ][0]] == 0,
-       "The rim arches reach down into the waving belly");
+assert(top_slope > e_d && top_slope < 80,
+       "top_slope must exceed e_min + e_margin (and stay under 80)");
+assert(r_top - strand_t / 2 > r_fuse, "The top is so narrow the strands would fuse");
+assert(tip_merge >= 0.5, str("The pairs overlap only ", tip_merge, " mm in the top tips"));
+assert(notch_w >= 2, str("The notches between the tips open only ", notch_w, " mm"));
 assert(len(kiss_gaps) >= 2, "Neighbouring strands never kiss");
 assert(min_overlap >= 0.5, str("Strands overlap only ", min_overlap, " mm at the kisses"));
 assert(max_lens > 0.6 * lens_nominal && max_lens < 1.4 * lens_nominal,
@@ -730,10 +736,10 @@ module hub() {
 // its ring in order and the end cap in reverse.
 ns = 12;
 function strand_ring(q, i) =
-    let (f = strand_frame(q, i), w = strand_wid(i))
+    let (f = strand_frame(q, i), w = strand_w * tip_f(i), t = strand_t * tip_f(i))
     [ for (k = [0 : ns - 1])
         let (psi = 360 * k / ns)
-        f[0] + w / 2 * cos(psi) * f[2] + strand_t / 2 * sin(psi) * f[1] ];
+        f[0] + w / 2 * cos(psi) * f[2] + t / 2 * sin(psi) * f[1] ];
 
 nrings = strand_i1 - strand_i0 + 1;
 strand_faces = concat(
@@ -756,22 +762,14 @@ module lattice(arc = sector) {
                 strand(j % 2);
 }
 
-// Solid shell over profile samples idx, revolved over `sector`. Its
-// thickness differs from the strands' by 0.1 so their faces never
-// coincide: thicker at the neck (a smooth cone), thinner at the rim collar,
-// whose faces must sit just inside the ribs' crests (see POINTED ARCHES).
-//
-// skew moves the outer corner of the start face that far along the profile.
-// The rim collar starts on the upper cone, where a face square to a 48 deg
-// cone leans at 42 deg: past the overhang limit. 0.7 tilts it to about 50.
-module shell(idx, thick, skew = 0) {
+// Solid shell over profile samples idx, revolved over `sector`. It is
+// 0.1 thicker than the strands so their faces never coincide.
+module shell(idx, thick) {
     h = thick / 2;
     pts = [ for (i = idx) prof[i] ];
     rotate_extrude(angle = sector, convexity = 4)
         polygon(concat(
-            [ for (m = [0 : len(pts) - 1])
-                let (p = pts[m], k = m == 0 ? skew : 0)
-                [p.x + h * sin(p[2]) + k * cos(p[2]), p.y - h * cos(p[2]) + k * sin(p[2])] ],
+            [ for (p = pts) [p.x + h * sin(p[2]), p.y - h * cos(p[2])] ],
             [ for (m = [len(pts) - 1 : -1 : 0])
                 let (p = pts[m]) [p.x - h * sin(p[2]), p.y + h * cos(p[2])] ]));
 }
@@ -784,11 +782,6 @@ module globe_body(lat_arc = sector) {
             translate([gf_min_r - 1, 0]) square([neck_od / 2 - gf_min_r + 1, gthread_len]);
         // Solid neck cone, from the band up to r_fuse.
         shell(shell_lo, strand_t + 0.1);
-        // Rim collar, from r_fuse on the upper cone to the top, and its
-        // rounded bead (overhangs only 0.3 mm each side).
-        shell(shell_hi, strand_t - 0.1, skew = 0.7);
-        rotate_extrude(angle = sector)
-            translate([r_top, z_rim1]) circle(r = strand_t / 2 + 0.3, $fn = 24);
         lattice(lat_arc);
     }
 }
@@ -846,7 +839,8 @@ echo(str("Globe: ", globe_d, " x ", globe_h, " mm, equator at z ", ell_zc,
          "; N ", N, " strands ", strand_w, " x ", strand_t,
          "; A ", A_deg, " deg; ", half_waves, " half-waves, lambda ", lambda_u,
          " (", lambda_u * ell_a, " mm at the equator); twist ", alpha_eff, " deg"));
-echo(str("Rim arches: slots ", slot_hs, " mm close over ", arch_len, " mm; grooves ", arch_groove, " mm"));
+echo(str("Top: opening Ø", top_d, " at z ", z_top, "; ", N / 2, " tips, pairs overlapping ",
+         tip_merge, " mm; notches ", notch_w, " mm wide, ", notch_d, " mm deep"));
 echo(str("Lattice measured: steepest-slope floor ", asin(min_sin_e), " deg; kiss overlap >= ",
          min_overlap, " mm; largest lens ", max_lens, " mm wide; bulb gap ", bulb_gap,
          " mm; r_fuse ", r_fuse));

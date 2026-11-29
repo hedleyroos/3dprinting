@@ -286,3 +286,26 @@ extension adapter (about 35 mm) would centre it; mention this to the user and do
     `bulb_len` 80 (set the globe's bulb clearance, not the hub).
   - **Next:** the user prints the hub and test-fits it (seats on the shoulder, flange flat). Then the
     coupon (step 5).
+- **2026-11-28, later: the user prints the globe now,** skipping the coupon and before the hub's test
+  fit. Re-exported from the current scad: 16 h 28 min / 203.9 g, Orca clean, canary fails as it must.
+  The neck thread's fit is proven in CAD (0.3 mm radial and axial clearance), and the hub is the part to
+  adjust if the neck comes out tight or loose. `holder_top_h` and `bulb_len` are still guesses; they only
+  feed the bulb-clearance assert (36 mm against the 15 required). The bulb is assumed to be a G45 (Ø45).
+- **2026-11-28, later: new top** (the user: less taper at the top, no huge solid cone, strands may end
+  unjoined; like the reference photo).
+  - The upper cone is now 56° (`top_slope`), not 48°, and stops at a Ø120 opening (`top_d`). The rim
+    collar, its fillet, the solid upper cone and the pointed arches are gone.
+  - On a 56° slope a strand may lean up to 27°, so the strands keep waving to the top (k ≈ 0.6 there);
+    only the lower cone keeps k = 0 and its solid neck cone.
+  - The phase now ends on a kiss at the top (a whole number of half-waves plus a quarter), so every other
+    pair is merged there. The lattice is cut level through those joints: 32 tips (pairs overlapping
+    2.8 mm) with V notches between them (5.7 mm wide, 17 mm deep). The zigzag of joints is a closed hoop.
+    Asserts: tips overlap ≥ 0.5, notches ≥ 2 mm wide, the top wider than `r_fuse`.
+  - Globe 200 × 185 mm (was 209). `make globe`: 14 h 14 min / 166.4 g (was 16 h 28 min / 204 g), Orca
+    clean; `make canary` fails as it must; `make coupon` 2 h 40 min / 55.9 g. N=48 and 56 pass the asserts
+    too. Renders: `renders/globe_64.png`, `renders/top.png`, `renders/assembly.png`.
+  - Not done: the same treatment at the neck (pairs merging into 32 legs instead of the solid neck cone).
+  - **Rounded tips** (the user: the points must not hurt a hand). The level cut left a crisp ~50° edge on
+    each tip, so each strand now ends in a quarter-ellipse cap over its last `tip_round` = 2.5 mm, sampled
+    every 0.25 mm. A pair stays one piece until its last 0.15 mm. The edge-climb assert stops where the caps
+    begin (the cap's upper side turns up, not over); a facet scan of the top 20 mm finds nothing past 45°.

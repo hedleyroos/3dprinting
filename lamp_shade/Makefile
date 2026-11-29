@@ -63,7 +63,7 @@ VARIANTS := $(addprefix globe_,$(DENSITY))
 # camera so they compare like for like.
 VIEWS    := assembly gauges hub $(VARIANTS) lattice $(addprefix lattice_,$(DENSITY))
 PNGS     := $(addprefix $(RENDERS)/,$(addsuffix .png,$(VIEWS)))
-CAM_globe   := 370,-470,280,0,0,103
+CAM_globe   := 370,-470,280,0,0,92
 CAM_assembly := 430,-600,290,0,0,75
 CAM_gauges  := 95,-140,125,0,0,0
 CAM_hub     := 115,-160,125,0,0,4
