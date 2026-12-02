@@ -803,11 +803,21 @@ def write_3mf(orca, model, flat, plain, arrange, overrides, aux, plates, totals)
                 + " ".join(f"{k}={overrides[k]}" for k in left))
 
         # Proof: the plain presets plus this 3MF must print what was checked.
+        # It is arranged again, as the first slice was. Without that, Orca's
+        # CLI tests each object's bounding box against the bed, corner
+        # exclusion included, and calls a part nearly as wide as the bed
+        # (the Ø250 drum shade on the Q2's 270 mm bed) "not fully inside the
+        # print volume", though it had just sliced it in the same place.
+        # But it is NOT turned again: the export already holds the arranged
+        # orientation, and turning a part that isn't round (a 100° arc of the
+        # drum, its test band) slices its infill differently, which once
+        # cost 1.2 % of the grams and failed this proof falsely.
         if carry:
             sub = tmp / "travel"
             sub.mkdir()
+            no_turn = [w for w in arrange if w != "--allow-rotations"]
             try:
-                run, result, gcodes = slice_plates(orca, sub, plain, [], final)
+                run, result, gcodes = slice_plates(orca, sub, plain, no_turn, final)
             except subprocess.TimeoutExpired:
                 say("  3mf       FAILED: re-slicing it with the plain presets timed out")
                 return 1
