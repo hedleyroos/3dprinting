@@ -23,7 +23,12 @@
 //     inside, a second, finer layer seen through the cell;
 //   * both edges are rows of points, the same height: the rows of cells are
 //     centred on the drum, and the cells beyond the last row each way are
-//     opened out to the edge (the "notches" between the points).
+//     opened out to the edge (the "notches" between the points);
+//   * no sharp edges where they can be avoided: the crests, the blades'
+//     inner edges, the strands' outward edges, the bottom points' tips, the
+//     edges of the struts and the collar's openings, and the neck's mouth
+//     are all rounded. The top points end flat, because they stand on the
+//     bed ring; their ends are cut and sanded.
 //
 // WHY IT PRINTS WITHOUT SUPPORTS. The drum prints upside down, standing on
 // the tips of its top points. Those tips alone would be a poor footing (24
@@ -38,7 +43,7 @@
 // its round crest has no shallow underside.
 //
 // Checks beyond the asserts (the scripts are in renders/):
-//   * overhang_scan.py <print STL> 45: 97.2 % of the down-facing area is at
+//   * overhang_scan.py <print STL> 45: 97.1 % of the down-facing area is at
 //     45 deg or steeper. The rest is the tips of the cells' arches (a few
 //     mm2 each), thread facets, which read falsely shallow, and the round
 //     inner edge of the 35 deg ribs on its lower side in print: an edge
@@ -71,10 +76,10 @@
 // ORCA: filament="SUNLU PLA+ 2.0 @Q2 0.4" brim_type=no_brim
 // Solid blades: 3 walls fill a blade's thin edge and most of its crest.
 // ORCA: layer_height=0.2 wall_loops=3
-// Sliced 2026-12-02 (z_b = -50, points at both edges, round inner edges,
-// bed ring included, about 10 g of it): 33 h 52 min, 790 g at 0.20 mm;
-// 52 h 32 min, 807 g at 0.12 (`make drum LAYER=0.12`). The test band
-// (`make band`) is 2 h 47 min, 67 g at 0.20, 4 h 15 min, 68 g at 0.12. Ø252 with the ring on a 270 mm
+// Sliced 2026-12-02 (z_b = -50, points at both edges, edges rounded, bed
+// ring included, about 10 g of it): 34 h 59 min, 787 g at 0.20 mm;
+// 54 h 34 min, 804 g at 0.12 (`make drum LAYER=0.12`). The test band
+// (`make band`) is 2 h 46 min, 67 g at 0.20, 4 h 15 min, 68 g at 0.12. Ø252 with the ring on a 270 mm
 // bed: if Orca shows it outside the plate, nudge it 2 mm to the right (the
 // Q2's front-left corner is an excluded area).
 //
@@ -115,7 +120,8 @@ f_lo     = 0.06;   // Rounding of its lower tip. That tip is a ceiling in print,
                    // small; but under 0.05 the tip is so sharp that the tube's facets twist
                    // there, and Orca reported "floating regions" at one joint (seed 11)
 f_hi     = 0.10;   // Rounding of its upper tip
-tip_w    = 2.4;    // Width of a point where it ends
+tip_w    = 2.4;    // Width a point narrows to (its tip is then rounded off)
+tip_h    = 4;      // A bottom point's tip rounds off over this last bit of its length
 // Relief at the inner edge of every cell's lower tip (see RELIEF below).
 relief   = 4.0;    // The tip drops by this much at the inner surface,
 relief_d = 2.2;    // ...over this last bit of the wall's depth,
@@ -133,6 +139,7 @@ split_p    = 0.2;  // Share of the cells split by a rib that comes out to the su
 strand_w   = 5.5;  // Its width (waisted: 0.8 of this in the middle, 1.8 at the ends)
 strand_bow = 3.0;  // How far it may bow sideways
 strand_d   = 6.0;  // How far a strand's outer face sits below the drum's surface
+strand_r   = 1.5;  // Its outward edges round off by this much, like a crest
 
 /* [Mount] */
 // The drum's bottom edge, in the holder frame (z = 0 on the shoulder ring,
@@ -152,6 +159,8 @@ strut_max  = 64;     // ...and at most this
 strut_up   = 3;      // A strut's foot starts this far above the joint it lands on
 pad_w      = 3;      // The rib a strut lands on is this much wider
 collar_r   = 34.5;   // The openings between the struts close to a point at this radius
+strut_r    = 1.5;    // Rounding of the edges of the struts and the collar's openings
+neck_r     = 2;      // Rounding of the outer edge of the neck's mouth
 
 /* [Globe thread] */
 // Copied from lamp_shade.scad, which owns these numbers: the hub's male
@@ -346,7 +355,8 @@ d_rel  = dedup(qsort(concat([ for (i = [0 : 6]) D - relief_d + relief_d * i / 6 
                             [ for (f = f_round) D - f * crest_in ])));
 depths = concat([-3, 0], [ for (f = f_round) f * crest_d ], [(crest_d + d_ri) / 2], d_rel, [D + 3]);
 d_out  = [ for (d = depths) if (d < strand_d - 0.3) d ];
-d_in   = concat([strand_d - 0.6, (strand_d + d_ri) / 2], d_rel, [D + 3]);
+d_in   = concat([strand_d - 0.6], [ for (f = [0, 0.03, 0.1, 0.2, 0.35, 0.55, 0.8, 1]) strand_d + f * strand_r ],
+                [(strand_d + strand_r + d_ri) / 2], d_rel, [D + 3]);
 // RELIEF. In print a cell's lower tip is the top of an arch, and the two
 // blades beside it close over it. Because the tubes slant, they would close
 // first right at the inner surface, where each blade meets the surface as a
@@ -409,6 +419,7 @@ assert(strut_s <= strut_max,
 assert(arch_open <= r_w - 12,
        str("The openings between the struts only finish closing at r = ", arch_open));
 assert(collar_r > neck_od / 2 + 1, "collar_r must lie outside the neck");
+assert(strut_r < strut_t / 2 && neck_r < gthread_len / 2, "strut_r or neck_r too big");
 assert(atan(tan(strut_s) * cos(sweep_g)) >= e_min + 1,
        str("The struts sweep too fast: their edges would climb at only ", atan(tan(strut_s) * cos(sweep_g)), " deg"));
 assert(z_att + 1 <= tooth + m_s * Pz + slant_z + norm(vc) && z_att - strut_th >= tooth + m_s * Pz + slant_z + 2,
@@ -507,29 +518,41 @@ function s_hw(t) = strand_w * (0.4 + 0.5 * pow(2 * t - 1, 2));
 function s_mid(t, bow) = bow * sin(180 * t);
 function s_val(q, L, u, nl, ln, bow, side) = let (p = [q[0], q[1]] - L, t = clamp01(p * u / ln))
     side * (p * nl - s_mid(t, bow)) - s_hw(t);
-function s_pt(t, L, U, nl, bow, side) = let (c = L + t * (U - L) + (s_mid(t, bow) + side * s_hw(t)) * nl)
-    [c.x, c.y, -0.5 * side * nl.x, -0.5 * side * nl.y, 0];
+function s_pt(t, L, U, nl, bow, side, rnd) = let (c = L + t * (U - L) + (s_mid(t, bow) + side * s_hw(t)) * nl)
+    [c.x, c.y, -0.5 * side * nl.x, -0.5 * side * nl.y, 0, 1e9, rnd ? 1 : 0];
 // The part of outline O on one side of the strand (side = 1: its left;
-// -1: its right), closed along the strand's curved edge.
-function clipc(O, L, U, bow, side) = let (n = len(O), dv = U - L, ln = norm(dv), u = dv / ln, nl = [-u.y, u.x],
+// -1: its right), closed along the strand's curved edge. rnd: round the
+// strand's outward edges (an inner strand; a split comes out to the surface).
+function clipc(O, L, U, bow, side, rnd = false) = let (n = len(O), dv = U - L, ln = norm(dv), u = dv / ln, nl = [-u.y, u.x],
         s = [ for (q = O) s_val(q, L, u, nl, ln, bow, side) ],
         X = [ for (i = [0 : n - 1]) let (j = (i + 1) % n) if (s[i] * s[j] < 0)
                 let (t = s[i] / (s[i] - s[j]), q = O[i] + t * (O[j] - O[i])) [([q[0], q[1]] - L) * u / ln, s[i] >= 0] ],
         ex = [ for (x = X) if (x[1]) x[0] ],  en = [ for (x = X) if (!x[1]) x[0] ],
         ok = len(ex) == 1 && len(en) == 1,
-        curve = ok ? [ for (k = [1 : sm]) s_pt(clamp01(ex[0] + (en[0] - ex[0]) * k / (sm + 1)), L, U, nl, bow, side) ] : [])
+        curve = ok ? [ for (k = [1 : sm]) s_pt(clamp01(ex[0] + (en[0] - ex[0]) * k / (sm + 1)), L, U, nl, bow, side, rnd) ] : [])
     [ for (i = [0 : n - 1]) let (j = (i + 1) % n) each concat(
         s[i] >= 0 ? [O[i]] : [],
         s[i] * s[j] < 0 ? [ let (t = s[i] / (s[i] - s[j]), q = O[i] + t * (O[j] - O[i]), nn = unit([q[2], q[3]]))
-                            [q[0], q[1], nn.x, nn.y, q[4]] ] : [],
+                            [q[0], q[1], nn.x, nn.y, q[4], gmax(q), 0] ] : [],
         s[i] >= 0 && s[j] < 0 ? curve : []) ];
 
 // --- Tubes (3D) -------------------------------------------------
 function to3d(p, d) = let (rho = R - d, th = p.x / R * 180 / PI) [rho * cos(th), rho * sin(th), p.y];
+// An outline point is [x, z, nx, nz, wt] and may carry two more: how far
+// it may grow (a bottom point's flank stops at the point's centre line),
+// and whether it is a strand edge to round off.
+function gmax(q) = len(q) > 5 ? q[5] : 1e9;
+function srnd(q) = len(q) > 6 ? q[6] : 0;
+// An inner strand's outward edges come in by this much at depth d: a
+// quarter ellipse, like a crest, from strand_r at its face to 0.
+function strand_in(d) = d <= strand_d ? strand_r : d >= strand_d + strand_r ? 0
+    : strand_r * (1 - sqrt(1 - pow(1 - (d - strand_d) / strand_r, 2)));
 // The outline at depth d: grown where the rib is thinner, moved by the
-// slant, and dropped at the lower tip by the relief.
-function ring3(O, d) = let (g = rc - hw(d), e = relief_e(d))
-    [ for (q = O) to3d([q[0] + g * q[2], q[1] + g * q[3] - e * q[4]] + sl * d / D, d) ];
+// slant, and dropped at the lower tip by the relief. (A strand edge's
+// normal is half length, so it grows half as much; its rounding is whole.)
+function ring3(O, d) = let (g = rc - hw(d), e = relief_e(d), gs = strand_in(d))
+    [ for (q = O) let (m = min(g, gmax(q)) + 2 * srnd(q) * gs)
+        to3d([q[0] + m * q[2], q[1] + m * q[3] - e * q[4]] + sl * d / D, d) ];
 // The solid tube through outline O over the depths ds. Each end is closed
 // by a fan; capL / capH push the fan's centre out, so that its chords stay
 // clear of the wall.
@@ -560,19 +583,85 @@ module tube(V, w, F, strand = undef, tip = true) {
         } else {
             // one tube down to the strand's outer face, then one each side of it
             loft(O, concat(d_out, [strand_d]), capH = 0);
-            loft(clipc(O, L, U, strand[2], 1), d_in);
-            loft(clipc(O, L, U, strand[2], -1), d_in);
+            loft(clipc(O, L, U, strand[2], 1, true), d_in);
+            loft(clipc(O, L, U, strand[2], -1, true), d_in);
         }
     }
 }
 
 function in_arc(x, arc) = arc >= 360 || (((x / R * 180 / PI) % 360) + 360) % 360 < arc + 25;
 
+// --- Round tips on the bottom points ------------------------------
+// A bottom point is what the two notches beside it leave, so its flanks
+// are their sides: curved (the joint's fillet reaches down its length),
+// leaning in, narrowed with depth like every rib, and lifted inward by the
+// slant. Left alone, it ends in a flat cut on the bottom plane, and where
+// the slant lifts it off that plane, in a knife edge. So at each depth a
+// cutter rounds it off: it finds the lowest height where the point is
+// still tip_r wide and stands at least tip_k times its half-width above
+// the bottom plane, and removes what lies below there outside a half
+// ellipse that meets the flanks at that height. Everything is in the
+// unrolled frame at that depth (before the slant moves it).
+tip_r  = 0.5;           // the narrowest half-width a tip is rounded at
+tip_k  = 1.3;           // a tip's height over its half-width
+tip_dz = 0.1;           // search step
+// The sides of notch k next to point k (its left side) and point k + 1
+// (its right side): outline points below the joints, in order down / up.
+nO = [ for (k = [-1 : Nc]) outline4(notch_poly(k), rib_w, F_notch, false) ];   // notch k: nO[k + 1]
+function n_mid(k) = (P(k, 0).x + P(k + 1, 0).x) / 2;
+function sort_by(v, i) = len(v) <= 1 ? v : let (p = v[floor(len(v) / 2)][i])
+    concat(sort_by([ for (x = v) if (x[i] < p) x ], i), [ for (x = v) if (x[i] == p) x ], sort_by([ for (x = v) if (x[i] > p) x ], i));
+// (sorted by height: the outline starts partway down the left side, so in
+// its own order the side wraps round)
+function n_side(k, right) = sort_by([ for (q = nO[k + 1])
+    if ((right ? q[0] > n_mid(k) : q[0] < n_mid(k)) && q[1] > -25 && q[1] < P(right ? k + 1 : k, 0).y - 0.5) q ], 1);
+nS = [ for (k = [-1 : Nc]) [n_side(k, false), n_side(k, true)] ];
+// x of a side, grown by g, at height z (undef outside it)
+function side_x(S, g, z) = let (m = [ for (i = [0 : len(S) - 2])
+        let (a = [S[i][0] + g * S[i][2], S[i][1] + g * S[i][3]],
+             b = [S[i + 1][0] + g * S[i + 1][2], S[i + 1][1] + g * S[i + 1][3]])
+        if ((a.y - z) * (b.y - z) <= 0 && a.y != b.y) a.x + (z - a.y) / (b.y - a.y) * (b.x - a.x) ])
+    len(m) > 0 ? m[0] : undef;
+// Point k at depth d: [centre, half-width] at height z
+function pt_w(k, d, z) = let (g = rc - hw(d), xl = side_x(nS[k][1], g, z), xr = side_x(nS[k + 1][0], g, z))
+    is_undef(xl) || is_undef(xr) ? [0, -1] : [(xl + xr) / 2, (xr - xl) / 2];
+// Its tip at depth d: [height where the rounding starts, centre, half-width, ellipse height]
+function pt_tip(k, d) = let (zp = -slant_z * d / D, zh = P(k, 0).y - 1,
+        zs = [ for (i = [0 : floor((zh - zp) / tip_dz)]) zp + i * tip_dz ],
+        ok = [ for (z = zs) let (w = pt_w(k, d, z)[1]) if (w >= tip_r && z - zp >= tip_k * w) z ],
+        za = len(ok) > 0 ? ok[0] : zh, cw = pt_w(k, d, za), a = max(cw[1], 0.05))
+    [za, cw[0], a, min(tip_k * a, za - zp)];
+tip_ds = [ for (d = depths) if (d > -1 && d < D + 1) d ];
+// the cutter's outline at depth d, in 3D
+function tip_ring(k, d, B = 12, nE = 16) = let (t = pt_tip(k, d), za = t[0], c = t[1], a = t[2], b = t[3], zf = za - 20)
+    [ for (p = concat([[c - B, zf], [c + B, zf], [c + B, za]],
+                      [ for (i = [0 : nE]) let (f = -180 * i / nE) [c + a * cos(f), za + b * sin(f)] ],
+                      [[c - B, za]]))
+        to3d(p + sl * d / D, d) ];
+// a tube through rings of equal length, closed by fans about centres cs
+module loft_rings(rings, cs) {
+    n = len(rings[0]);  K = len(rings);
+    pts = concat([ for (r = rings) each r ], cs);
+    c0 = K * n;  c1 = K * n + 1;
+    polyhedron(pts, concat(
+        [ for (j = [0 : K - 2], i = [0 : n - 1]) let (i1 = (i + 1) % n)
+            [j * n + i1, (j + 1) * n + i1, (j + 1) * n + i, j * n + i] ],
+        [ for (i = [0 : n - 1]) [c0, (i + 1) % n, i] ],
+        [ for (i = [0 : n - 1]) [c1, (K - 1) * n + i, (K - 1) * n + (i + 1) % n] ]), convexity = 4);
+}
+module tip_cut(k) {
+    rings = [ for (d = tip_ds) tip_ring(k, d) ];
+    t0 = pt_tip(k, tip_ds[0]);  t1 = pt_tip(k, tip_ds[len(tip_ds) - 1]);
+    d0 = tip_ds[0];  d1 = tip_ds[len(tip_ds) - 1];
+    loft_rings(rings, [to3d([t0[1], t0[0] - 15] + sl * d0 / D, d0 - 2), to3d([t1[1], t1[0] - 15] + sl * d1 / D, d1 + 2)]);
+}
+
 module cells(arc = sector) {
     for (m = [0 : m_top], k = [0 : Nc - 1])
         if (in_arc(P(k, m).x, arc)) tube(cell_poly(k, m), cell_w(k, m), F_cell, strand_of(k, m));
     for (k = [0 : Nc - 1]) {
         if (in_arc(P(k, 0).x, arc)) tube(notch_poly(k), rib_w, F_notch, tip = false);
+        if (in_arc(P(k, 0).x, arc)) tip_cut(k);
         if (in_arc(P(k, m_top + 1).x, arc)) tube(notch_top_poly(k), rib_w, F_top);
     }
 }
@@ -635,20 +724,56 @@ module slot2d(j) {
                    [ for (i = [len(rs) - 1 : -1 : 0]) let (r = rs[i]) r * [cos(a_hi(r)), sin(a_hi(r))] ]));
 }
 
+// The edges of the struts and of the collar's openings are rounded off:
+// next to each of the band's two faces the opening is cut wider, the more
+// the nearer the face, in thin shells that follow the face (a quarter
+// circle of radius strut_r, in nfl steps). In print the upper face (zU)
+// faces down at strut_s; the rounding between it and an opening's wall
+// holds the edge's own slope (47 deg or more), so it prints.
+nfl  = 8;
+up_c = cos(strut_s);                                                  // zU's slope
+lo_c = cos(atan((z_att - strut_th - zn1) / (r_w - neck_od / 2)));     // zL's
+function fl_off(i) = let (t = strut_r * (i + 0.5) / nfl) strut_r - sqrt(strut_r * strut_r - pow(strut_r - t, 2));
+// between distances a and b in from a face (measured square to it)
+module face_shell(upper, a, b) {
+    r0 = neck_od / 2;  r1 = r_e + 7;
+    rotate_extrude(convexity = 4) polygon(upper
+        ? [[r0, zU(r0) - b / up_c], [r1, zU(r1) - b / up_c], [r1, zU(r1) - a / up_c], [r0, zU(r0) - a / up_c]]
+        : [[r0, zL(r0) + a / lo_c], [r1, zL(r1) + a / lo_c], [r1, zL(r1) + b / lo_c], [r0, zL(r0) + b / lo_c]]);
+}
+module slot_cut(j) {
+    h = zU(r_e) - zn1 + 10;
+    translate([0, 0, zn1 - 5]) linear_extrude(h, convexity = 4) slot2d(j);
+    // Each step reaches out past the face, so no two share a boundary, and
+    // steps finer than 0.15 mm are left out: cut that close to the opening's
+    // own wall, they left slivers loose.
+    for (i = [0 : nfl - 1]) if (fl_off(i) >= 0.15)
+        intersection() {
+            translate([0, 0, zn1 - 5]) linear_extrude(h, convexity = 4) offset(r = fl_off(i)) slot2d(j);
+            union() {
+                face_shell(true, -4, strut_r * (i + 1) / nfl);
+                face_shell(false, -4, strut_r * (i + 1) / nfl);
+            }
+        }
+}
+
 module strut_band() {
     g0 = gf_min_r - 1;
     difference() {
         rotate_extrude(convexity = 4)
             polygon([[g0, zU(g0)], [neck_od / 2, zU(g0)], [neck_od / 2, zn1],
                      [r_e, zL(r_e)], [r_e, zU(r_e)]]);
-        for (j = [0 : strut_n - 1])
-            translate([0, 0, zn1 - 5]) linear_extrude(zU(r_e) - zn1 + 10, convexity = 4) slot2d(j);
+        for (j = [0 : strut_n - 1]) slot_cut(j);
     }
 }
 
 module mount_body() {
-    // neck band, solid to the bore (the thread is cut below)
-    rotate_extrude() translate([gf_min_r - 1, zn0]) square([neck_od / 2 - gf_min_r + 1, gthread_len]);
+    // neck band, solid to the bore (the thread is cut below), its mouth's
+    // outer edge rounded (that edge is on top in print)
+    rotate_extrude() polygon(concat(
+        [[gf_min_r - 1, zn0]],
+        [ for (i = [0 : 12]) let (a = -90 + 90 * i / 12) [neck_od / 2 - neck_r, zn0 + neck_r] + neck_r * [cos(a), sin(a)] ],
+        [[neck_od / 2, zn1], [gf_min_r - 1, zn1]]));
     strut_band();
 }
 

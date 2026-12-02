@@ -40,6 +40,10 @@ Their words, in order:
     top points stand on a thin bed ring, cut off afterwards (see "Why it prints").
 12. 2026-12-02: "Please check that the inner "ribs" are also rounded like the outer ribs. It completes the
     organic look." They weren't (a flat 4.4 mm face with square corners); now they are (`crest_in`).
+13. 2026-12-02: "commit it. then, check for any more sharp edges. we want to eliminate sharp edges where
+    it makes sense." Committed (b9740ca). Then rounded: the bottom points' tips, the strands' outward
+    edges, the struts' and the collar openings' edges, and the neck's mouth. Left: the top points' ends
+    (flat on the bed ring, cut and sanded after printing) and the cells' pointed tips (the design).
 
 **Rejected; do not revisit:**
 - Giger concepts (vertebrae and ribcage, woven hoses, rolling ribbons);
@@ -80,8 +84,11 @@ Standalone, in the repo's structure. Its header explains the frames and the meth
   rounded the same way, a smaller bead over the last 2 mm (`crest_in`), from about 4.9 mm wide.
   - 24 cells round × 5 rows, centred so that both edges get the same points. A cell's side runs at 35°, then 62°, then 90°; the outline is one smooth
     curve. Joints are jittered along the 35° ribs, which keeps those ribs' slope.
-  - 20 % of the cells are split by a thinner rib; 42 % carry a strand deep inside (the "second layer").
-  - Both edges: 24 points, 12.1 mm high, each ending 2.4 mm wide. They are the cells beyond the last
+  - 20 % of the cells are split by a thinner rib; 42 % carry a strand deep inside (the "second layer"),
+    its outward edges rounded like a crest (`strand_r`).
+  - Both edges: 24 points, 12.1 mm high. The bottom ones end in round tips (`tip_cut`: at each depth an
+    elliptical tip fitted to the point's actual flanks; also where the slant lifts a point off the bottom
+    plane, which used to leave a knife edge). The top ones end flat, for the bed ring. They are the cells beyond the last
     row each way, opened out to the edge ("notches"); the top ones are the bottom ones turned half round.
     The point height follows from the rows (`tooth`, derived; `tooth_min` = 8).
 - **Why it prints.** Upside down, on the tips of the top points. Bare tips would be 24 islands 2.4 mm
@@ -98,25 +105,28 @@ Standalone, in the repo's structure. Its header explains the frames and the meth
     on an upright rib that is made 3 mm wider and exactly vertical for it.
   - Round the neck the struts widen into a six-petal collar: the openings close as pointed arches, which
     is what lets the collar print.
+  - The edges of the struts and the collar's openings are rounded (`strut_r`, in 5 steps cut next to each
+    face; finer steps left loose slivers, so they are left out), and so is the neck mouth's outer edge.
   - The strut row is chosen automatically from `z_b`: the lowest row whose struts climb at 50° or more
     and whose edges, once swept, still climb at `e_min + 1` (`row_ok`).
 - **Parts:** `assembly`, `drum` (print orientation), `band` (test print), `canary`, `drumuse`, `wall`,
   `wallprint`, `struts`, `hubfit`, `bulbfit`.
 
-### Verified on 2026-12-02, at `z_b = −50`, with points at both edges, the bed ring and round inner edges
+### Verified on 2026-12-02, at `z_b = −50`, with points at both edges, the bed ring and the edges rounded
 
 | Check | Result |
 |---|---|
-| `make drum` (Orca, 0.20 mm, 3 walls, no brim) | passes: **33 h 52 min, 790 g** (about 10 g of it the ring) |
-| `make drum LAYER=0.12` | passes: **52 h 32 min, 807 g** |
-| `make band` (first 70 mm of the print, 100° of it, with its piece of ring) | passes: 2 h 47 min, 67 g; at 0.12, 4 h 15 min, 68 g |
+| `make drum` (Orca, 0.20 mm, 3 walls, no brim) | passes: **34 h 59 min, 787 g** (about 10 g of it the ring) |
+| `make drum LAYER=0.12` | passes: **54 h 34 min, 804 g** |
+| `make band` (first 70 mm of the print, 100° of it, with its piece of ring) | passes: 2 h 46 min, 67 g; at 0.12, 4 h 15 min, 68 g |
 | `make drum_canary` | fails, as it must |
 | Other seeds: 12 at 0.20, 13 at 0.12 | pass (and with the top rim, all 9 seed/layer cases tried passed) |
-| `renders/overhang_scan.py` on the print STL | 97.2 % of the down-facing area at 45° or steeper |
+| `renders/overhang_scan.py` on the print STL | 97.1 % of the down-facing area at 45° or steeper |
 | `renders/floating_scan.py` on the print STL | no solid starts in mid-air |
 | `part="hubfit"`, `part="bulbfit"` | both empty: clear of the hub, and of the bulb by 10 mm |
+| Loose pieces in the print STL (`drum`) | one piece (the struts' rounding once left 61 slivers; see above) |
 
-The 2.8 % under 45° (5766 mm²) is the tips of the cells' arches (a few mm² each), thread facets, which
+The 2.9 % under 45° (5767 mm²) is the tips of the cells' arches (a few mm² each), thread facets, which
 a facet scan reads as shallow when they are not, and, since the inner edges were rounded (+1762 mm², all
 between 35° and 45°), the rounded inner edge of the 35° ribs on its lower side in print. An edge that
 climbs at 35° can't be rounded without passing through 35° there; the strip is about 1 mm wide. The
@@ -194,7 +204,7 @@ the drum's side of it.
    `make drum` give 0.20 (the scad's value); for 0.12, `make band LAYER=0.12` and `make drum LAYER=0.12`
    (the layer height travels in the 3MF). If they settle on 0.12, change the `ORCA:` line's
    `layer_height` and the header's numbers to match.
-4. Print `drum.3mf`: 33 h 52 min at 0.20 mm, 52 h 32 min at 0.12. Then cut the 24 top points free of
+4. Print `drum.3mf`: 34 h 59 min at 0.20 mm, 54 h 34 min at 0.12. Then cut the 24 top points free of
    the bed ring and sand their ends.
 5. Not done: `drum_shade.scad`, the Makefile change and `orca_check.py` are uncommitted. Commit only
    when the user asks.
