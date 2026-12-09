@@ -1,5 +1,10 @@
 # Project Ground Rules — 3D Printing OpenSCAD Models
 
+**Printer:** Qidi Q2, enclosed, 0.4 mm nozzle, 270 × 270 mm bed, 256 mm high. Put the limits in an `assert`.
+
+**Rules live in this file.** When the user states a standing rule, write it here in the same session. An
+assistant's own memory is not enough: other sessions and accounts never read it.
+
 ## Standalone files only
 
 Every `.scad` file must be **completely self-contained**.
@@ -29,6 +34,11 @@ part = "both";  // bottom | top | both | exploded
 - `"both"` — assembled, for fit checking.
 - `"exploded"` — pieces laid flat on the XY plane, arranged to fit a 270×270 mm bed, with a visible gap between parts.
 
+**Plates of several parts:** on export, each top-level statement in the render section, and each turn of a
+top-level `for`, becomes its own object. A module call is ONE object, however many pieces it draws. So write
+plate loops in the render section and share the layout through functions, as `epoxy_spike_stand.scad` does.
+Don't use `&` in `--names`: it goes into the 3MF's XML unescaped.
+
 ## Exploded view layout
 
 For two-piece models, the exploded view places both pieces **flat on the print bed**:
@@ -43,6 +53,21 @@ For two-piece models, the exploded view places both pieces **flat on the print b
 Consider the stresses a printed item may need to withstand (shear, tensile, compaction etc), and orient the
 model accordingly. We must however try and avoid supports when printing if possible. If the stresses are
 such that a single orientation will not suffice, then split the model into components that can be assembled.
+
+**Work from the `.scad` and the user's instructions.** Don't open or measure built 3MF or STL files to work out
+what was printed. If an instruction conflicts with a value in the file, say so in one sentence and carry on.
+
+**Start with the simplest form that does the job, and report grams early**, before building out features. Put
+mesh in floors and plates that print flat. Keep upright walls solid unless asked: every hole in them adds
+print time on every layer. A model's own plan can set this aside (the drum shade does).
+
+**Design for the material the part will be printed in**, and ask if it isn't clear. Structural parts are ABS or
+better, with `filament=` set on the `ORCA:` line, because the default is PLA. ABS bridges about 20 mm with
+little sag; PLA sags noticeably more. The layer ribbing on ABS adds grip in friction fits.
+
+**Model sites refuse automated access:** Printables, Thingiverse, Cults3D, MakerWorld, MyMiniFactory and Thangs.
+Don't try to get round the bot check. Use search results for sizes and settings, and ask the user to save
+the page or photos into the model's `ref/` folder.
 
 ## Columns at free wall ends
 
@@ -124,6 +149,16 @@ $fs = 0.4; // Minimum facet edge length (mm) — matched to a 0.4 mm nozzle
   count is intentional (e.g. `cylinder($fn=6)` for a hexagon, `sphere($fn=24)`
   for a tiny rounding detail, or `$fn=24` on an M3 clearance hole).
 
+## Checking geometry
+
+- **Clearance:** the `intersection()` of the two parts must be empty. OpenSCAD then writes no file and prints
+  `Current top level object is empty`, so delete the old output first, or you will measure the last run. A
+  flat, zero-volume result means the parts only touch.
+- **Overhangs:** scan the facet normals of the STL in print orientation, and look for solid that starts in
+  mid-air. Twisted threads give false readings; check a thread by intersecting it with its mating part.
+- **Errors:** match `^ERROR`. A clean run prints `NoError`, so a search for "error" always hits.
+- **`--render` goes before `-o`.** It takes an optional argument and would swallow the model's filename.
+
 ## Slicer check (OrcaSlicer)
 
 **Every model must slice cleanly in OrcaSlicer with its declared settings.** A face-angle check
@@ -148,6 +183,12 @@ that don't fit the printer, all of which a model can pass a 45° overhang check 
   prints the presets, the estimated print time and filament, and Orca's verdict. Any Orca
   warning or failure fails the export, and the 3MF is deleted. A new Makefile must do the same.
   `CHECK=0` skips the check for a quick export; `make -j4` slices several models at once.
+- **On a lattice, or any model with many islands, prove that the check ran.** Orca silently stops looking for
+  floating regions and cantilevers after 30 s, or once a layer has more than 100 overhang areas, and then
+  passes everything. Give the model a `canary` part (the model plus one floating cube) that must FAIL the
+  check, as in `lamp_shade/Makefile`. If the canary passes, Orca's verdict means nothing.
+- **Check the 45° overhangs yourself.** With supports off, Orca reports only floating regions and cantilevers
+  over 6 mm, never a shallow overhang.
 - **The 3MF carries what the model needs, not whose presets it uses.** It holds no preset names, speeds
   or temperatures, so anyone opens it with their own printer, filament and process.
   - The `ORCA:` line's process overrides (walls, brim, infill, layer height, …) go on each object, and
@@ -173,7 +214,7 @@ that don't fit the printer, all of which a model can pass a 45° overhang check 
     heater on, fails the check.
   - **ABS and ASA: both fans off**, so the chamber heater (the filament preset's `chamber_temperature`,
     60 °C in `Creality ABS @Q2 0.4`) holds the heat, as in Qidi's own Q2 ABS and ASA profiles. The
-    report shows the heater's setting.
+    report shows the heater's setting. Print them with the top on.
   - Other materials are left to the filament preset. `additional_cooling_fan_speed=…` and
     `during_print_exhaust_fan_speed=…` on the `ORCA:` line force a value.
   - The speeds travel as one marker (`M106 P2` and `M106 P3`) one layer after the fans come on. P2 is
@@ -181,6 +222,7 @@ that don't fit the printer, all of which a model can pass a 45° overhang check 
   - Orca loads the marker when the 3MF is opened as a project, not on a geometry-only import.
   - It is a filament setting, so it can't differ between objects. A plate mixing small and large parts
     gets one value, so split such parts across plates.
+  - When a PLA print fails, ask about the fans and the top before changing the geometry.
 - **A model isn't done until it passes.** Fix the geometry rather than switching supports on,
   unless the design needs them; then say so with `enable_support=1` on the `ORCA:` line. A
   warning that is genuinely fine (e.g. a bridge the printer handles) can be accepted with

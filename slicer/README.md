@@ -54,6 +54,16 @@ a backup folder outside the repo.
 4. **Re-export a backup:** **File → Export → Export Preset Bundle**. The bundle's printer preset contains
    the network address, so leave that file out of git.
 
+**Change a preset in both places.** This folder is the backup. Orca and `orca_check.py` read the live presets in
+`~/.config/OrcaSlicer/user/default/` first, so a change made only here never reaches the printer. Close Orca,
+back up the live files, then change the same keys in both. An account that can't read the live presets changes
+this folder and tells the user what to change in Orca; its own check passes either way.
+
+**An account without its own Orca config** needs two things in `~/.config/OrcaSlicer/`, or the check stops with
+"no machine preset named …": `system`, a link to `resources/profiles` in an OrcaSlicer checkout, and
+`user/default/machine/Qidi Q2 0.4 nozzle @Q2 0.4.json`, a preset of that name that only inherits
+`Qidi Q2 0.4 nozzle`.
+
 ## Command-line slicing (`orca_check.py`)
 
 Every `make` export is sliced by `../orca_check.py`, which reads the model's `// ORCA:` lines for
@@ -121,6 +131,20 @@ The check puts the speeds in each 3MF's marker: `M106 P2 S51` (20%) or `S102` (4
 fan below 20%, and the chamber heater on. `additional_cooling_fan_speed=...` and
 `during_print_exhaust_fan_speed=...` on the `ORCA:` line force a value. The live presets were updated
 on 2026-12-02; the earlier ones are in `~/orca-preset-backup-2026-12-02/`.
+
+## When Orca warns
+
+- **"Floating regions" also means resting on a sliver.** Orca ignores anything narrower than one line (0.42 mm)
+  when it compares a layer with the one below.
+- **Don't hunt for the spot by slicing a slab cut from the model.** Orca suspects every first-layer island under
+  6 mm across, and a cut slab is full of them.
+- **To find the spot,** slice with `--set enable_support=1 --set support_threshold_angle=3` and see where the
+  support columns (`;TYPE:Support`) end in the G-code. `orca_check.py` deletes its working folder, so run it
+  from a wrapper that keeps it.
+- **Fix the shape; don't try random seeds** until one passes.
+- **"Floating cantilever" also fires on a long bridge** between supports: 12.5 mm gaps failed, 4.8 mm passed.
+- **A part about 250 mm wide may show as outside the plate,** because the Q2's front-left corner (11 × 16 mm) is
+  excluded. Move it 2 mm right.
 
 ## Notes
 

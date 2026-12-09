@@ -149,7 +149,7 @@ extension adapter (about 35 mm) would centre it; mention this to the user and do
   - The flank angle is set by the lobe angles: flank axial width = depth × tan(flank angle).
   - One generator therefore serves the 60° holder thread and the 45° globe thread.
 - **`flute_ring`** from the same file, for the hub's grip.
-- **The checks in memory:**
+- **The checks** ("Checking geometry" in `.github/copilot_instructions.md`):
   - empty `intersection()` for clearance;
   - a facet-normal overhang scan of ASCII STL;
   - grep for `^ERROR`;
