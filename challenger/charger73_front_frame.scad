@@ -24,7 +24,7 @@
 //                               [ ]  <- stud boss with nut face
 //
 //  Frame: x = 0 at the inboard outer edge (plate end), +x outboard;
-//         y = 0 on the centreline, +y the top (harness) edge;
+//         y = 0 on the centreline, +y the top edge;
 //         z = 0 on the front face, rear is -z.  All mm.
 //  The top edge is straight; the body tapers on the bottom edge.
 //  Every value marked `est.` is read off the photos: replace it with a

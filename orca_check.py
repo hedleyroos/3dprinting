@@ -54,11 +54,11 @@ The fans are decided here
 -------------------------
 Two fans run at one speed for the whole print, and Orca never varies
 either with layer time: the auxiliary fan (the big side blower, M106 P2)
-and the exhaust fan (the extractor, M106 P3). They are set per model, by
-material:
+and the exhaust fan (M106 P3). "Exhaust" is Orca's name: it is not known
+yet whether that fan blows air out of the printer or only moves it inside.
+They are set per model, by material:
 
-  PLA   The exhaust fan at EXHAUST_PLA: the bed heats the closed box, and
-        PLA softens in a warm chamber. Qidi's own Q2 PLA profiles run it at
+  PLA   The exhaust fan at EXHAUST_PLA. Qidi's own Q2 PLA profiles run it at
         100%, which is loud; 50% was as much as was tolerable, printing with
         the top off. The aux fan from the slice: AUX_ON if at least
         AUX_SHORT_SHARE of the layers take less than AUX_SHORT_LAYER_S
@@ -68,8 +68,8 @@ material:
         and the chamber heater must be off: with both fans at 0, the drum
         shade's test bands turned to spaghetti in a chamber that felt hot
         with the door open.
-  ABS   (and ASA) Both fans off, so the chamber heater (from the filament
-        preset) holds the heat, as in Qidi's own Q2 ABS and ASA profiles.
+  ABS   (and ASA) Both fans off and the chamber heater on (from the filament
+        preset), as in Qidi's own Q2 ABS and ASA profiles.
   other Left to the filament preset.
 
 The PLA presets have the aux fan at AUX_LOW and the exhaust at EXHAUST_PLA,
@@ -140,15 +140,15 @@ TIMEOUT_S = 1800
 
 # The fans decided here, by material (see the docstring).
 AUX_KEY = "additional_cooling_fan_speed"        # the side blower, M106 P2
-EXHAUST_KEY = "during_print_exhaust_fan_speed"  # the extractor, M106 P3
-# PLA: the aux fan from the layer times, the exhaust fan flat out.
+EXHAUST_KEY = "during_print_exhaust_fan_speed"  # Orca's "exhaust fan", M106 P3
+# PLA: the aux fan from the layer times, the exhaust fan at one speed.
 AUX_ON = 40                 # percent, when the layers are short
 AUX_SHORT_LAYER_S = 15      # a layer quicker than this is "short"
 AUX_SHORT_SHARE = 0.10      # this share of short layers turns the fan on
 AUX_LOW = 20                # percent otherwise
 EXHAUST_PLA = 50            # Qidi runs 100%; 50% is as loud as is tolerable
 PLA_FAN_MIN = 20            # neither fan below this for PLA, even from an ORCA line
-# ABS and ASA: both fans off, so the chamber heater holds the heat.
+# ABS and ASA: both fans off, as in Qidi's own profiles.
 
 
 # The report is collected and printed in one block at the end, so several
@@ -572,9 +572,9 @@ def decide_exhaust(flat, overrides):
         return round(float(overrides[EXHAUST_KEY])), f"{overrides[EXHAUST_KEY]}% (set on the ORCA line)"
     mat = material(flat)
     if mat == "PLA":
-        return EXHAUST_PLA, f"{EXHAUST_PLA}% (PLA: draw the bed's heat out of the chamber)"
+        return EXHAUST_PLA, f"{EXHAUST_PLA}% (PLA)"
     if mat == "ABS":
-        return 0, "off (ABS/ASA: keep the chamber's heat in)"
+        return 0, "off (ABS/ASA, as in Qidi's profiles)"
     return None, "left to the filament preset (only PLA, ABS and ASA are decided here)"
 
 

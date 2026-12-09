@@ -25,7 +25,8 @@ Inputs in `/data4/projects/3dprinting/challenger` (read ALL of them before writi
 
 Orientation facts confirmed by the user:
 * the **rounded end is OUTBOARD** (outer edge of the car); the **flat plate ("wing") end is INBOARD**;
-* the harness exits at the TOP edge; the steel mounting tab and the text baseline are on the BOTTOM edge;
+* the harness leaves through the INBOARD END WALL (corrected 2026-12-09; this said the top edge);
+* the steel mounting tab and the text baseline are on the BOTTOM edge;
 * the inboard plate curls toward the LENS side;
 * the front rim under the black gasket is FLAT (no rail/rebate step);
 * the raised lip is ONE loop around all four bays, with flat divider bands between bays;

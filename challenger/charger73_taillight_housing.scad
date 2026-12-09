@@ -4,7 +4,8 @@
 //
 //  Orientation (user-confirmed):
 //    * rounded end OUTBOARD, flat plate ("wing") end INBOARD
-//    * harness at the TOP edge; steel mounting tab + text baseline at BOTTOM
+//    * harness leaves through the INBOARD end wall (not modelled);
+//      steel mounting tab + text baseline at BOTTOM
 //    * inboard plate curls toward the LENS side (+z)
 //    * rim under the gasket is FLAT; ONE raised lip loop around all four bays
 //    * 8 rear bosses take the lens studs (nuts from behind)

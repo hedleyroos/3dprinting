@@ -154,8 +154,17 @@ $fs = 0.4; // Minimum facet edge length (mm) — matched to a 0.4 mm nozzle
 - **Clearance:** the `intersection()` of the two parts must be empty. OpenSCAD then writes no file and prints
   `Current top level object is empty`, so delete the old output first, or you will measure the last run. A
   flat, zero-volume result means the parts only touch.
-- **Overhangs:** scan the facet normals of the STL in print orientation, and look for solid that starts in
-  mid-air. Twisted threads give false readings; check a thread by intersecting it with its mating part.
+- **Overhangs:** run both scans on the STL in print orientation. Export it with `--export-format=binstl`,
+  because the second script reads only binary STL.
+  - `python3 tools/overhang_scan.py <stl> [min_deg]` gives the volume and the down-facing area by slope (0° is a
+    flat ceiling), with the area below `min_deg` (default 45). A numpy error after a table of zeros means that
+    nothing faces down, which is a pass.
+  - `python3 tools/floating_scan.py <stl> [grid_mm] [height]` lists the places where solid starts in mid-air
+    (default grid 0.4 mm); a flat overhang counts too. Its "in use" figure is `height − z`,
+    which only suits a part printed upside down.
+  - Look for one large flat facet at one height. A horizontal cylinder always shows a shallow strip along its
+    bottom. To see if a change made things worse, scan the committed version too.
+  - Twisted threads give false readings; check a thread by intersecting it with its mating part.
 - **Errors:** match `^ERROR`. A clean run prints `NoError`, so a search for "error" always hits.
 - **`--render` goes before `-o`.** It takes an optional argument and would swallow the model's filename.
 
@@ -201,19 +210,19 @@ that don't fit the printer, all of which a model can pass a 45° overhang check 
     the same time and filament.
   - `CHECK=0` leaves a plain, geometry-only 3MF.
 - **The check decides two fans per model, by material.** Both run at one speed for the whole print:
-  the aux fan (the side blower, `M106 P2`) and the exhaust fan (the extractor at the back, Orca's
-  "exhaust fan", `M106 P3`).
-  - **PLA: exhaust 50%, aux 20%, or 40% for small parts, with the printer's top off.** The exhaust
-    draws the bed's heat out of the box and doesn't blow on the print. Qidi's own PLA profiles run it
-    at 100%, but that is too loud; 50% is tolerable. The aux fan
+  the aux fan (the side blower, `M106 P2`) and the exhaust fan (`M106 P3`). "Exhaust" is Orca's name; the
+  printer's panel calls it the Chamber Circulation Fan. **It is not known yet whether it blows air out of
+  the printer or only moves it inside**, so don't reason from either.
+  - **PLA: exhaust 50%, aux 20%, or 40% for small parts, with the printer's top off.** Qidi's own
+    PLA profiles run the exhaust at 100%, but that is too loud; 50% is tolerable. The aux fan
     goes to 40% only when at least 10% of the layers take under 15 s, and the report says why. At 40% on
     a big print it roughs up the side it blows on (the lamp-shade globe).
   - **Neither PLA fan goes below 20%, and the chamber heater stays off.** On 2026-12-02 the drum
     shade's test bands turned to spaghetti with both fans at 0, in a chamber that felt hot even with
     the door open and the lid half off. An `ORCA:` line asking for less, or a PLA preset with the
     heater on, fails the check.
-  - **ABS and ASA: both fans off**, so the chamber heater (the filament preset's `chamber_temperature`,
-    60 °C in `Creality ABS @Q2 0.4`) holds the heat, as in Qidi's own Q2 ABS and ASA profiles. The
+  - **ABS and ASA: both fans off** and the chamber heater on (the filament preset's `chamber_temperature`,
+    60 °C in `Creality ABS @Q2 0.4`), as in Qidi's own Q2 ABS and ASA profiles. The
     report shows the heater's setting. Print them with the top on.
   - Other materials are left to the filament preset. `additional_cooling_fan_speed=…` and
     `during_print_exhaust_fan_speed=…` on the `ORCA:` line force a value.

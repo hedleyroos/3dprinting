@@ -107,8 +107,13 @@ When objects carry settings, the script slices the new 3MF again with the plain 
 the same time and filament as the check. `make CHECK=0` leaves a plain geometry-only 3MF.
 
 **The fans, by material.** Two fans run at one speed all print: the aux fan (the side blower,
-`M106 P2`) and the exhaust fan (the extractor, `M106 P3`, Orca's filament settings > Air
-filtration). The part fan is separate, and runs at 100% on every PLA layer.
+`M106 P2`) and the exhaust fan (`M106 P3`, Orca's filament settings > Air filtration). The part fan is
+separate, and runs at 100% on every PLA layer.
+
+**It is not known yet whether the exhaust fan blows air out of the printer or only moves it inside.**
+"Exhaust" is Orca's name. On the printer's web panel `M106 P3` is the Chamber Circulation Fan, `M106 P2` the
+Auxiliary Cooling Fan and plain `M106` (the part fan) the Cooling Fan. The panel's Chamber Fan is another one:
+it has no slider, and is off for PLA.
 
 | | Aux fan | Exhaust fan | Chamber heater |
 |---|---|---|---|
@@ -116,10 +121,10 @@ filtration). The part fan is separate, and runs at 100% on every PLA layer.
 | **ABS** (`Creality ABS @Q2 0.4`) | off | off during the print, 10% after | 60 °C |
 
 These follow Qidi's own Q2 profiles, with two exceptions. Every Qidi PLA runs the exhaust at 100%
-with no chamber heat, but at 100% it is loud, and 50% was as much as was tolerable (on the printer's
-panel it is the Chamber Circulation Fan). Every Qidi ABS and ASA has both fans off and the heater at
-55–60 °C. The PLA aux fan is our own: at 40% on a big print it roughs up the side it blows on (the
-lamp-shade globe). Print PLA with the top off: the whole top lifts off now, and the heat goes with it.
+with no chamber heat, but at 100% it is loud, and 50% was as much as was tolerable. Every Qidi
+ABS and ASA has both fans off and the heater at 55–60 °C. The PLA aux fan is our own: at 40%
+on a big print it roughs up the side it blows on (the lamp-shade globe). Print PLA with the
+top off: the whole top lifts off now, and the heat goes with it.
 
 On 2026-12-02 the drum shade's test bands turned to spaghetti with the PLA aux and exhaust fans both
 at 0. The chamber felt hot even with the door open and the lid half off. `SUNLU PLA+ 2.0 @Q2 0.4`

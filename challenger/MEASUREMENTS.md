@@ -43,7 +43,7 @@ readable, so tape/caliper readings below are what matters.
 | plate tail `wing_tail` | 10 | | straight part after the bend |
 | plate thickness `wing_t` | 3 | | |
 | plate holes | none | | any? dia + position |
-| harness exit | top edge | | position along the top edge + hole dia |
+| harness exit | inboard end wall | | position on the end wall + hole dia |
 
 ## B — Calipers (detail)
 
