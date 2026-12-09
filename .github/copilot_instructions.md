@@ -152,19 +152,32 @@ that don't fit the printer, all of which a model can pass a 45° overhang check 
   or temperatures, so anyone opens it with their own printer, filament and process.
   - The `ORCA:` line's process overrides (walls, brim, infill, layer height, …) go on each object, and
     Orca applies them on top of any presets.
-  - The aux-fan speed goes in as a layer G-code marker.
+  - The aux- and exhaust-fan speeds go in as a layer G-code marker.
   - So **name every setting that matters by key**, e.g. `wall_loops=5` or `layer_height=0.12`. A
     process preset's name doesn't travel.
   - Filament and printer overrides can't be carried, and the report says so.
   - When objects carry settings, the check slices the new 3MF again with the plain presets and requires
     the same time and filament.
   - `CHECK=0` leaves a plain, geometry-only 3MF.
-- **The aux fan is decided per model.** The Q2's side blower runs at one speed for the whole print, and
-  on a big print it roughs up the side it blows on (seen on the lamp-shade globe). The PLA presets keep it
-  at 0. For PLA, the check turns it on (40%) only when at least 10% of the layers take under 15 s, i.e.
-  small parts, and reports why. `additional_cooling_fan_speed=…` on the `ORCA:` line forces a value.
-  - The speed travels as an `M106 P2` marker one layer after the fans come on. P2 is the aux fan on
-    Qidi and Bambu printers.
+- **The check decides two fans per model, by material.** Both run at one speed for the whole print:
+  the aux fan (the side blower, `M106 P2`) and the exhaust fan (the extractor at the back, Orca's
+  "exhaust fan", `M106 P3`).
+  - **PLA: exhaust 50%, aux 20%, or 40% for small parts, with the printer's top off.** The exhaust
+    draws the bed's heat out of the box and doesn't blow on the print. Qidi's own PLA profiles run it
+    at 100%, but that is too loud; 50% is tolerable. The aux fan
+    goes to 40% only when at least 10% of the layers take under 15 s, and the report says why. At 40% on
+    a big print it roughs up the side it blows on (the lamp-shade globe).
+  - **Neither PLA fan goes below 20%, and the chamber heater stays off.** On 2026-12-02 the drum
+    shade's test bands turned to spaghetti with both fans at 0, in a chamber that felt hot even with
+    the door open and the lid half off. An `ORCA:` line asking for less, or a PLA preset with the
+    heater on, fails the check.
+  - **ABS and ASA: both fans off**, so the chamber heater (the filament preset's `chamber_temperature`,
+    60 °C in `Creality ABS @Q2 0.4`) holds the heat, as in Qidi's own Q2 ABS and ASA profiles. The
+    report shows the heater's setting.
+  - Other materials are left to the filament preset. `additional_cooling_fan_speed=…` and
+    `during_print_exhaust_fan_speed=…` on the `ORCA:` line force a value.
+  - The speeds travel as one marker (`M106 P2` and `M106 P3`) one layer after the fans come on. P2 is
+    the aux fan on Qidi and Bambu printers.
   - Orca loads the marker when the 3MF is opened as a project, not on a geometry-only import.
   - It is a filament setting, so it can't differ between objects. A plate mixing small and large parts
     gets one value, so split such parts across plates.

@@ -40,7 +40,7 @@ the person opening it has selected:
     the ORCA line's process overrides   on each object (walls, brim, infill,
                                         layer height, ...); Orca applies them
                                         on top of any presets
-    the aux-fan speed                   a G-code marker on the plate, one
+    the aux and exhaust fan speeds      a G-code marker on the plate, one
                                         layer after the fans come on
 
 When objects carry settings, the new 3MF is sliced once more with the plain
@@ -50,17 +50,32 @@ carried, and the report says so. A setting that matters for the model, such
 as the layer height a thread needs, goes on the ORCA line by key: a process
 preset's name doesn't travel. CHECK=0 skips all this, leaving geometry only.
 
-The aux fan is decided here
----------------------------
-The Q2's auxiliary fan (the big side blower) runs at one speed for the
-whole print; Orca never varies it with layer time. Blowing from one side
-for hours roughs up a big print, while small parts, whose layers come
-round every few seconds, want it. So for PLA it is set per model, from
-the slice: if at least AUX_SHORT_SHARE of the layers take less than
-AUX_SHORT_LAYER_S, it runs at AUX_ON, otherwise it is off. The PLA
-presets keep it at 0, the safe value for anything opened in Orca without
-going through here. `additional_cooling_fan_speed=...` on the ORCA line
-overrides the choice.
+The fans are decided here
+-------------------------
+Two fans run at one speed for the whole print, and Orca never varies
+either with layer time: the auxiliary fan (the big side blower, M106 P2)
+and the exhaust fan (the extractor, M106 P3). They are set per model, by
+material:
+
+  PLA   The exhaust fan at EXHAUST_PLA: the bed heats the closed box, and
+        PLA softens in a warm chamber. Qidi's own Q2 PLA profiles run it at
+        100%, which is loud; 50% was as much as was tolerable, printing with
+        the top off. The aux fan from the slice: AUX_ON if at least
+        AUX_SHORT_SHARE of the layers take less than AUX_SHORT_LAYER_S
+        (small parts want it), otherwise AUX_LOW, because blowing from one
+        side for hours roughs up a big print (the lamp-shade globe at
+        40%). Neither may go below PLA_FAN_MIN, even from an ORCA line,
+        and the chamber heater must be off: with both fans at 0, the drum
+        shade's test bands turned to spaghetti in a chamber that felt hot
+        with the door open.
+  ABS   (and ASA) Both fans off, so the chamber heater (from the filament
+        preset) holds the heat, as in Qidi's own Q2 ABS and ASA profiles.
+  other Left to the filament preset.
+
+The PLA presets have the aux fan at AUX_LOW and the exhaust at EXHAUST_PLA,
+for anything opened in Orca without going through here.
+`additional_cooling_fan_speed=...` and `during_print_exhaust_fan_speed=...`
+on the ORCA line override the choices (for PLA, not below PLA_FAN_MIN).
 
 Presets are looked up by name in Orca's live config (your user presets, then
 the system ones), then in slicer/orca_q2_presets/ for a machine without them.
@@ -110,7 +125,11 @@ DEFAULTS = {
     "process": "0.20mm Standard @Qidi Q2",
     "filament": "SUNLU PLA+ 2.0 @Q2 0.4",
 }
-# The plate the GUI has selected for the Q2 (smooth PEI, "curr_bed_type" 3).
+# The plate the GUI has selected for the Q2 ("curr_bed_type" 3, Orca's
+# name for smooth PEI). The plate on the printer is textured PEI, but on the
+# Q2 the plate type only sets the bed temperature: 60 °C from the PLA
+# presets, which works on it (the user, 2026-12-03). "Textured PEI Plate"
+# would give 55 °C, inherited from Orca's generic PLA.
 # The CLI's own default is the cool plate, which would put a 35 °C bed in
 # the G-code and, worse, into the project 3MF the GUI opens.
 # `curr_bed_type="Textured PEI Plate"` on an ORCA line changes it.
@@ -119,11 +138,17 @@ KINDS = {"printer": "machine", "process": "process", "filament": "filament"}
 META_KEYS = set(KINDS) | {"note", "accept"}
 TIMEOUT_S = 1800
 
-# The aux fan rule for PLA (see the docstring).
-AUX_KEY = "additional_cooling_fan_speed"
+# The fans decided here, by material (see the docstring).
+AUX_KEY = "additional_cooling_fan_speed"        # the side blower, M106 P2
+EXHAUST_KEY = "during_print_exhaust_fan_speed"  # the extractor, M106 P3
+# PLA: the aux fan from the layer times, the exhaust fan flat out.
 AUX_ON = 40                 # percent, when the layers are short
 AUX_SHORT_LAYER_S = 15      # a layer quicker than this is "short"
 AUX_SHORT_SHARE = 0.10      # this share of short layers turns the fan on
+AUX_LOW = 20                # percent otherwise
+EXHAUST_PLA = 50            # Qidi runs 100%; 50% is as loud as is tolerable
+PLA_FAN_MIN = 20            # neither fan below this for PLA, even from an ORCA line
+# ABS and ASA: both fans off, so the chamber heater holds the heat.
 
 
 # The report is collected and printed in one block at the end, so several
@@ -471,15 +496,45 @@ def write_presets(tmp, flat):
             "--load-filaments", ";".join(map(str, fil))]
 
 
-# ---------------------------------------------------------------- aux fan
+# ---------------------------------------------------------------- fans
 
 def first(value):
     """A filament setting's value (they are stored as one-per-filament lists)."""
     return value[0] if isinstance(value, list) and value else value
 
 
-def is_pla(fil):
-    return str(first(fil.get("filament_type", ""))).upper().startswith("PLA")
+def filament_type(fil):
+    return str(first(fil.get("filament_type", ""))).upper()
+
+
+def material(flat):
+    """"PLA" if any filament is PLA, "ABS" if any is ABS or ASA, else None.
+
+    PLA wins a mix: it is the one that can't take the heat."""
+    types = [filament_type(f) for f in flat["filament"]]
+    if any(t.startswith("PLA") for t in types):
+        return "PLA"
+    if any(t.startswith(("ABS", "ASA")) for t in types):
+        return "ABS"
+    return None
+
+
+def chamber_heat(flat):
+    """The chamber heater's target (°C) the start G-code will send (M141)."""
+    return max(int(first(f.get("chamber_temperature", "0")) or 0) for f in flat["filament"])
+
+
+def check_pla_heat(flat, overrides):
+    """Refuse what cooks PLA: a fan below PLA_FAN_MIN, or the chamber heater on."""
+    if material(flat) != "PLA":
+        return
+    for k in (AUX_KEY, EXHAUST_KEY):
+        if k in overrides and float(overrides[k]) < PLA_FAN_MIN:
+            fail(f"{k}={overrides[k]}: PLA needs at least {PLA_FAN_MIN}% (with the aux and "
+                 f"exhaust fans at 0 the drum shade's test bands turned to spaghetti)")
+    if chamber_heat(flat) > 0:
+        fail(f"PLA with the chamber heater at {chamber_heat(flat)} °C: a hot chamber softens "
+             f"PLA in the heat break and clogs the nozzle. Set chamber_temperature=0")
 
 
 def fans_off_layers(filaments):
@@ -490,26 +545,48 @@ def fans_off_layers(filaments):
 def decide_aux(flat, overrides, plates):
     """The aux-fan speed (%) this model wants, and the report text.
 
-    None leaves it to the filament preset: not PLA, or too few layers."""
+    None leaves it to the filament preset: not PLA, ABS or ASA."""
     if AUX_KEY in overrides:
         return round(float(overrides[AUX_KEY])), f"{overrides[AUX_KEY]}% (set on the ORCA line)"
-    pla = [f for f in flat["filament"] if is_pla(f)]
-    if not pla:
-        return None, "left to the filament preset (only PLA is decided here)"
+    mat = material(flat)
+    if mat == "ABS":
+        return 0, "off (ABS/ASA: a draught from one side warps it)"
+    if mat != "PLA":
+        return None, "left to the filament preset (only PLA, ABS and ASA are decided here)"
+    pla = [f for f in flat["filament"] if filament_type(f).startswith("PLA")]
     layers = [l for p in plates for l in p["layers"][fans_off_layers(pla):]]
     if not layers:
-        return None, "left to the filament preset (too few layers to judge)"
+        return AUX_LOW, f"{AUX_LOW}% (PLA; too few layers to judge, so the low speed)"
     share = sum(1 for _, t in layers if t < AUX_SHORT_LAYER_S) / len(layers)
     z, t = min(layers, key=lambda l: l[1])
-    speed = AUX_ON if share >= AUX_SHORT_SHARE else 0
-    return speed, (f"{f'{speed}%' if speed else 'off'} (auto): {share:.0%} of layers under "
+    speed = AUX_ON if share >= AUX_SHORT_SHARE else AUX_LOW
+    return speed, (f"{speed}% (auto): {share:.0%} of layers under "
                    f"{AUX_SHORT_LAYER_S} s, shortest {t:.0f} s at z {z:g}")
 
 
-def aux_gcode(speed):
-    """The aux-fan command as Orca writes it (GCodeWriter::set_additional_fan)."""
-    what = f"{speed}%" if speed else "off"
-    return f"M106 P2 S{int(255.0 * speed / 100.0)} ; aux fan {what} for this model"
+def decide_exhaust(flat, overrides):
+    """The exhaust-fan speed (%) this model wants, and the report text.
+
+    None leaves it to the filament preset: not PLA, ABS or ASA."""
+    if EXHAUST_KEY in overrides:
+        return round(float(overrides[EXHAUST_KEY])), f"{overrides[EXHAUST_KEY]}% (set on the ORCA line)"
+    mat = material(flat)
+    if mat == "PLA":
+        return EXHAUST_PLA, f"{EXHAUST_PLA}% (PLA: draw the bed's heat out of the chamber)"
+    if mat == "ABS":
+        return 0, "off (ABS/ASA: keep the chamber's heat in)"
+    return None, "left to the filament preset (only PLA, ABS and ASA are decided here)"
+
+
+def fan_gcode(aux, exhaust):
+    """The fan commands as Orca writes them (GCodeWriter::set_additional_fan
+    and set_exhaust_fan), one per line; None leaves that fan alone."""
+    lines = []
+    for p, what, speed in ((2, "aux", aux), (3, "exhaust", exhaust)):
+        if speed is not None:
+            state = f"{speed}%" if speed else "off"
+            lines.append(f"M106 P{p} S{int(255.0 * speed / 100.0)} ; {what} fan {state} for this model")
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- the 3MF
@@ -522,14 +599,15 @@ def aux_gcode(speed):
 #    (Metadata/model_settings.config). Orca applies an object's settings on
 #    top of whatever presets are selected, and keeps them even when a 3MF
 #    is imported as geometry only.
-#  * The aux-fan speed, as a custom G-code marker on the plate
-#    (Metadata/custom_gcode_per_layer.xml), because it is a filament
-#    setting and Orca ignores filament settings on an object. It sits one
+#  * The aux- and exhaust-fan speeds, as a custom G-code marker on the
+#    plate (Metadata/custom_gcode_per_layer.xml), because they are filament
+#    settings and Orca ignores filament settings on an object. It sits one
 #    layer after Orca switches the fans on, so Orca's own aux command can't
 #    land after it, and holds to the end (Orca only re-sends the aux speed
-#    after a filament change). Orca loads markers when the 3MF is opened as
-#    a project, not when it is imported as geometry only. P2 is the aux fan
-#    on Qidi and Bambu printers.
+#    after a filament change, and the exhaust speed only at the start).
+#    Orca loads markers when the 3MF is opened as a project, not when it is
+#    imported as geometry only. P2 is the aux fan on Qidi and Bambu
+#    printers, P3 the fan Orca drives as the "exhaust fan".
 #
 # Filament and printer overrides can't be carried; the report says so.
 
@@ -685,6 +763,7 @@ def run_check():
     apply_overrides(plain, {"curr_bed_type": overrides.get("curr_bed_type", BED_TYPE)})
     checked = {"curr_bed_type": BED_TYPE, **overrides}
     apply_overrides(flat, checked)
+    check_pla_heat(flat, overrides)
 
     with tempfile.TemporaryDirectory(prefix="orca_check_") as tmp:
         tmp = pathlib.Path(tmp)
@@ -755,23 +834,27 @@ def run_check():
 
     aux, why = decide_aux(flat, overrides, plates)
     say(f"  aux fan   {why}")
+    exhaust, why = decide_exhaust(flat, overrides)
+    say(f"  exhaust   {why}")
+    heat = chamber_heat(flat)
+    say(f"  chamber   heater {f'{heat} °C' if heat else 'off'}")
     if model.suffix.lower() != ".3mf":
         say("  3mf       nothing written: only a 3MF can carry settings")
         return 0
-    return write_3mf(orca, model, flat, plain, arrange, overrides, aux, plates,
+    return write_3mf(orca, model, flat, plain, arrange, overrides, (aux, exhaust), plates,
                      (total_t, total_g))
 
 
-def write_3mf(orca, model, flat, plain, arrange, overrides, aux, plates, totals):
+def write_3mf(orca, model, flat, plain, arrange, overrides, fans, plates, totals):
     """Replace the model's 3MF with one carrying its own settings (see "the
     3MF" above), proved by slicing it with the plain presets. 0, or 1."""
     carry = {k: v for k, v in overrides.items()
-             if k not in (AUX_KEY, "curr_bed_type") and owner_kind(flat, k) == "process"}
-    left = [k for k in overrides if k != AUX_KEY and k not in carry]
+             if k not in (AUX_KEY, EXHAUST_KEY, "curr_bed_type") and owner_kind(flat, k) == "process"}
+    left = [k for k in overrides if k not in (AUX_KEY, EXHAUST_KEY) and k not in carry]
     markers = []
-    if aux is not None:
+    if fan_gcode(*fans):
         at = fans_off_layers(flat["filament"]) + 1
-        markers = [(p["id"], p["layers"][at][0], aux_gcode(aux))
+        markers = [(p["id"], p["layers"][at][0], fan_gcode(*fans))
                    for p in plates if len(p["layers"]) > at]
 
     with tempfile.TemporaryDirectory(prefix="orca_check_") as tmp:
@@ -796,7 +879,8 @@ def write_3mf(orca, model, flat, plain, arrange, overrides, aux, plates, totals)
         if carry:
             say("  3mf       on each object: " + " ".join(f"{k}={v}" for k, v in carry.items()))
         for _, z, gcode in markers[:1]:
-            say(f"  3mf       marker at z {z:g}: {gcode.split(' ;')[0]}"
+            say(f"  3mf       marker at z {z:g}: "
+                + " + ".join(l.split(" ;")[0] for l in gcode.splitlines())
                 + (f" (and on {len(markers) - 1} more plates)" if len(markers) > 1 else ""))
         if left:
             say("  3mf       can't carry (a filament or printer setting, or the plate): "

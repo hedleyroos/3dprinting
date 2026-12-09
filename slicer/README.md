@@ -69,7 +69,10 @@ warning. It runs the same OrcaSlicer build as the GUI, and handles the CLI's qui
   flattened copies.
 - **It writes a log file into the current folder**, so the script runs it in a temporary one.
 - **Its plate defaults to the cool plate** (35 °C bed). The script sets `High Temp Plate`, the
-  smooth PEI plate the GUI uses, so both the check and the project 3MF get the right bed.
+  plate the GUI has selected, so both the check and the project 3MF get a 60 °C bed from the PLA
+  presets. The plate on the printer is textured PEI, but on the Q2 the plate type only sets the bed
+  temperature (the start G-code gets nothing else from it), and PLA at 60 °C works on it. Switching
+  to `Textured PEI Plate` would give 55 °C, inherited from Orca's generic PLA.
   `curr_bed_type=...` on a model's `ORCA:` line changes it.
 - **2.6 writes the time and filament after the config block**, where 2.5 wrote them before it. The
   script reads both, and fails a check that reports no time or filament rather than passing an empty
@@ -86,17 +89,38 @@ anyone else's. What does go in:
 - The `ORCA:` line's process overrides, on each object (`Metadata/model_settings.config`). Orca keeps
   them even on a geometry-only import. A setting that matters for the model goes on the `ORCA:` line
   by key, because a process preset's name doesn't travel.
-- The aux-fan speed, as a custom G-code marker on the plate (`Metadata/custom_gcode_per_layer.xml`),
-  one layer after the fans come on. Orca loads it when the 3MF is opened as a project.
+- The aux- and exhaust-fan speeds, as a custom G-code marker on the plate
+  (`Metadata/custom_gcode_per_layer.xml`), one layer after the fans come on. Orca loads it when the
+  3MF is opened as a project.
 
 When objects carry settings, the script slices the new 3MF again with the plain presets and requires
 the same time and filament as the check. `make CHECK=0` leaves a plain geometry-only 3MF.
 
-**The aux fan is decided per model.** The Q2's side blower runs at one speed all print. On a big print
-it roughs up the side it blows on, so `SUNLU PLA+ 2.0 @Q2 0.4` keeps it at 0, like `Generic PLA @Q2
-0.4`. For PLA the check turns it on at 40% only when at least 10% of the layers take under 15 s, and
-puts that in the 3MF as `M106 P2 S102` (or `S0`). The part fan runs at 100% on every layer either way.
-`additional_cooling_fan_speed=...` on the `ORCA:` line forces a value.
+**The fans, by material.** Two fans run at one speed all print: the aux fan (the side blower,
+`M106 P2`) and the exhaust fan (the extractor, `M106 P3`, Orca's filament settings > Air
+filtration). The part fan is separate, and runs at 100% on every PLA layer.
+
+| | Aux fan | Exhaust fan | Chamber heater |
+|---|---|---|---|
+| **PLA** (both PLA presets) | 20%; the check raises it to 40% when at least 10% of the layers take under 15 s | 50% | off |
+| **ABS** (`Creality ABS @Q2 0.4`) | off | off during the print, 10% after | 60 °C |
+
+These follow Qidi's own Q2 profiles, with two exceptions. Every Qidi PLA runs the exhaust at 100%
+with no chamber heat, but at 100% it is loud, and 50% was as much as was tolerable (on the printer's
+panel it is the Chamber Circulation Fan). Every Qidi ABS and ASA has both fans off and the heater at
+55–60 °C. The PLA aux fan is our own: at 40% on a big print it roughs up the side it blows on (the
+lamp-shade globe). Print PLA with the top off: the whole top lifts off now, and the heat goes with it.
+
+On 2026-12-02 the drum shade's test bands turned to spaghetti with the PLA aux and exhaust fans both
+at 0. The chamber felt hot even with the door open and the lid half off. `SUNLU PLA+ 2.0 @Q2 0.4`
+inherits from Orca's library, which leaves air filtration off, so it switches it on itself (on during
+the print, off on completion). `Generic PLA @Q2 0.4` inherits it on from Qidi's profile.
+
+The check puts the speeds in each 3MF's marker: `M106 P2 S51` (20%) or `S102` (40%), plus
+`M106 P3 S127` (50%) for PLA, and `M106 P2 S0` and `M106 P3 S0` for ABS or ASA. For PLA it refuses either
+fan below 20%, and the chamber heater on. `additional_cooling_fan_speed=...` and
+`during_print_exhaust_fan_speed=...` on the `ORCA:` line force a value. The live presets were updated
+on 2026-12-02; the earlier ones are in `~/orca-preset-backup-2026-12-02/`.
 
 ## Notes
 
