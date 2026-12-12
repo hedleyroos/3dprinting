@@ -18,6 +18,9 @@
 #   make drum_renders  # PNGs -> renders/
 #   make drum LAYER=0.16   # ...any of them at another layer height
 #
+# The spider bracket (spider_bracket.scad): the original rattan shade on the same hub:
+#   make bracket       # body + cap, one plate -> bracket.3mf
+#
 # Same rules as ../Makefile and ../medicine/Makefile:
 #   * every export ALWAYS re-runs; a skipped export means printing
 #     yesterday's geometry;
@@ -87,7 +90,7 @@ CAM_gauges  := 95,-140,125,0,0,0
 CAM_hub     := 115,-160,125,0,0,4
 CAM_lattice := 0,330,120,0,0,100
 
-.PHONY: all variants canary renders clean FORCE $(PARTS) $(VARIANTS) $(DRUM_PARTS) drum_canary drum_renders
+.PHONY: all variants canary renders clean FORCE $(PARTS) $(VARIANTS) $(DRUM_PARTS) drum_canary drum_renders bracket
 .DELETE_ON_ERROR:
 
 all: $(addprefix $(OUTDIR)/,$(addsuffix .3mf,$(PARTS)))
@@ -114,6 +117,17 @@ $(OUTDIR)/globe_%.3mf: $(SCAD) $(EXPORT) $(SLICE) FORCE | $(OUTDIR)
 $(addprefix $(OUTDIR)/,$(addsuffix .3mf,$(DRUM_PARTS))): $(OUTDIR)/%.3mf: $(DRUM_SCAD) $(EXPORT) $(SLICE) FORCE | $(OUTDIR)
 	$(EXPORT) $(DRUM_SCAD) $@ --openscad $(OPENSCAD) -D part=$* --names "$(NAMES_$*)"
 	$(if $(filter 1,$(CHECK)),$(SLICE) $@ --scad $(DRUM_SCAD) $(SET_DRUM))
+
+# The spider bracket: both parts on one plate, with its own ORCA lines.
+BRACKET_SCAD  := spider_bracket.scad
+NAMES_bracket := bracket body,bracket cap
+
+bracket: $(OUTDIR)/bracket.3mf
+	@:
+
+$(OUTDIR)/bracket.3mf: $(BRACKET_SCAD) $(EXPORT) $(SLICE) FORCE | $(OUTDIR)
+	$(EXPORT) $(BRACKET_SCAD) $@ --openscad $(OPENSCAD) -D part=exploded --names "$(NAMES_bracket)"
+	$(if $(filter 1,$(CHECK)),$(SLICE) $@ --scad $(BRACKET_SCAD))
 
 # Inverted: passing the check is the failure. Exit status 1 with a
 # slicer WARNING is the only good outcome (2 = bad settings, and an
@@ -204,4 +218,4 @@ $(RENDERS)/drum_%.png: $(DRUM_SCAD) FORCE
 	    --imgsize=1600,1600 --colorscheme="Tomorrow Night" --camera=$(CAM_drum_$*) $(DRUM_SCAD)
 
 clean:
-	rm -f $(addprefix $(OUTDIR)/,$(addsuffix .3mf,$(PARTS) $(VARIANTS) $(DRUM_PARTS) canary drum_canary))
+	rm -f $(addprefix $(OUTDIR)/,$(addsuffix .3mf,$(PARTS) $(VARIANTS) $(DRUM_PARTS) canary drum_canary bracket))
