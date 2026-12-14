@@ -1,8 +1,10 @@
 # Plan: a tray for 100 poker chips
 
-Status: **S1 built** the model `poker_chips/poker_chip_tray.scad` and its `Makefile` on 2026-12-14, with
-every S1 gate green (see "Build log"). Next: S2 (independent check against this plan and the repo rules,
-then the renders). Repo ground rules: `../.github/copilot_instructions.md`.
+Status: **Built and checked.** S1 built the model `poker_chips/poker_chip_tray.scad` and its `Makefile`
+(`d92f4ed`); S2 checked them on 2026-12-14 with every gate green (see "Build log"). Orca: tray **3 h 04 min,
+113.6 g**; fit test **46 min, 27.4 g**. Next: the orchestrator's step D, then step H (the user prints
+`fit.3mf`). The build's commits are local on boo and wait for the user to push them. Repo ground rules:
+`../.github/copilot_instructions.md`.
 
 ## Context
 
@@ -44,7 +46,7 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
   for chips going in. Outer vertical corners rounded, `corner_r` = 4.
 - **Size:** W = 5 × 41.5 + 4 × 4 + 2 × 4 = **231.5**, L = 2 × 4 + 2 × 35 + 15 = **93**, H = 2.4 + 20.75 =
   **23.15**. Assert W, L ≤ 270 and H ≤ 256 (the Q2's limits).
-- **Estimate (Orca, S1, 2026-12-14; PLA, `0.20mm Standard @Qidi Q2`):** tray **3 h 04 min, 113.6 g**;
+- **Estimate (Orca, S1 and S2, 2026-12-14; PLA, `0.20mm Standard @Qidi Q2`):** tray **3 h 04 min, 113.6 g**;
   fit test **46 min, 27.4 g**.
 
 **Why it prints without supports:** every face of the channels and the gap pockets faces up, and every
@@ -131,6 +133,17 @@ tray 3 h 04 min, 113.6 g, fit test 46 min, 27.4 g (Q2 0.4, `0.20mm Standard @Qid
 Gate 4: both overhang scans show no down-facing area at all (numpy error after a table of zeros, a pass),
 and both floating scans find 0 places. Gate 5: 113.6 g is under 150 g. One call, C1 below. Nothing owed.
 For S2: the `make renders` cameras are first guesses; adjust them freely.
+
+S2 (2026-12-14): checked the model against every figure in "Design" (R 20.75, pitch 45.5, chips 5.5
+apart, pocket 35, block 14.75 high with its top 5.25 mm below a resting chip's centre, 231.5 × 93 × 23.15
+mm, fit test 49.5 × 93), the asserts, the four parts, the phantom chips, the repo rules and the Makefile.
+I found nothing wrong in the model. No vertical wall edge ends free. The only change is in the Makefile:
+the render cameras moved back and up, because the first guesses cut off the right end of the tray and of
+the fit test. Gate 1: four renders, no `^ERROR` or `^WARNING`. Gate 2: `clash` prints `Current top level
+object is empty`. Gate 3: both pass with no warnings; tray 3 h 04 min, 113.6 g, fit test 46 min, 27.4 g,
+the same as S1. Gate 4: no down-facing area and 0 floating places in both parts. Gate 5: under 150 g. The
+renders show the five channels of 2 × 10 chips, the gaps between channels and the finger gaps. C1 is
+sound: the block's top edges are the gap pocket's only lips besides the channel lip. No new calls.
 
 ## Calls made
 

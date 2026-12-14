@@ -41,9 +41,9 @@ NAME_fit  := poker chip fit test
 
 # Camera per render: eye x,y,z,centre x,y,z. The assembly is a preview
 # (colours); the tray and the fit test are full renders.
-CAM_assembly := 210,-300,260,0,0,10
-CAM_tray     := 210,-300,260,0,0,10
-CAM_fit      := 90,-110,90,0,0,10
+CAM_assembly := 200,-330,400,0,0,10
+CAM_tray     := 200,-330,400,0,0,0
+CAM_fit      := 130,-170,170,0,0,8
 
 .PHONY: all renders clean FORCE $(PARTS)
 .DELETE_ON_ERROR:
