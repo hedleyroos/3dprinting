@@ -1,8 +1,8 @@
 # Plan: a tray for 100 poker chips
 
-Status: planned on 2026-12-14, **not built**. The model will be `poker_chips/poker_chip_tray.scad`, in a
-new folder `poker_chips/` with its own `Makefile` and this plan as `poker_chips/PLAN.md`. Repo ground rules:
-`../.github/copilot_instructions.md`.
+Status: **S1 built** the model `poker_chips/poker_chip_tray.scad` and its `Makefile` on 2026-12-14, with
+every S1 gate green (see "Build log"). Next: S2 (independent check against this plan and the repo rules,
+then the renders). Repo ground rules: `../.github/copilot_instructions.md`.
 
 ## Context
 
@@ -44,8 +44,8 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
   for chips going in. Outer vertical corners rounded, `corner_r` = 4.
 - **Size:** W = 5 × 41.5 + 4 × 4 + 2 × 4 = **231.5**, L = 2 × 4 + 2 × 35 + 15 = **93**, H = 2.4 + 20.75 =
   **23.15**. Assert W, L ≤ 270 and H ≤ 256 (the Q2's limits).
-- **Rough estimate, before slicing:** tray about 80–120 g, 4–7 h; fit test about 20 g, 1 h. S1 replaces
-  these with Orca's numbers.
+- **Estimate (Orca, S1, 2026-12-14; PLA, `0.20mm Standard @Qidi Q2`):** tray **3 h 04 min, 113.6 g**;
+  fit test **46 min, 27.4 g**.
 
 **Why it prints without supports:** every face of the channels and the gap pockets faces up, and every
 other face is vertical. Nothing faces down except the bed face. No wall has a free end: the ridges meet the
@@ -119,6 +119,26 @@ and how to undo it, and go on. Ask first only for what costs money or needs the 
 - Physical (step H): the 20 chips drop in and come out freely; chips in neighbouring channels don't touch;
   a fingertip fits the gap and a group of 10 can be pinched out. If not, change only `chip_clear`,
   `group_slack`, `gap_l` or `gap_drop`, re-run `make fit`, and print again before `make`.
+
+## Build log
+
+S1 (2026-12-14): shipped `poker_chip_tray.scad` (parts `tray`, `fit`, `assembly`, `clash`) and the
+`Makefile`, built exactly as "Design": tray 231.5 × 93 × 23.15 mm, fit test 49.5 × 93 × 23.15 mm. Gate 1:
+all four parts render with no `^ERROR` or `^WARNING` line and every assert holds. Gate 2: `clash` prints
+`Current top level object is empty`. Gate 3: `make fit` and `make` pass `orca_check.py` with no warnings;
+tray 3 h 04 min, 113.6 g, fit test 46 min, 27.4 g (Q2 0.4, `0.20mm Standard @Qidi Q2`, `SUNLU PLA+ 2.0
+@Q2 0.4`; the check set the aux fan to 20% for the tray and 40% for the fit test, which has short layers).
+Gate 4: both overhang scans show no down-facing area at all (numpy error after a table of zeros, a pass),
+and both floating scans find 0 places. Gate 5: 113.6 g is under 150 g. One call, C1 below. Nothing owed.
+For S2: the `make renders` cameras are first guesses; adjust them freely.
+
+## Calls made
+
+- **C1 (2026-12-14): "the gap pockets' lips" read as the finger-gap block's two top edges.** Along the
+  top surface the gap pocket's lip is the channel lip itself, which the channel chamfer already covers,
+  so the only other lips of the gap pocket are the block's edges facing the chip pockets. They get the
+  same 1 mm 45° chamfer (`lip`), which faces up and prints without support. Undo: in `block_profile()`
+  replace the two chamfer points with the plain corners `[b, block_z]` and `[-b, block_z]`.
 
 ## Prompt for the build session
 

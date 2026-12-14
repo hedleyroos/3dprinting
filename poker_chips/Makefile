@@ -1,0 +1,76 @@
+# ============================================================
+# poker_chips/Makefile — export the poker chip tray.
+#
+#   make                    # the tray -> tray.3mf
+#   make fit                # one-channel fit test -> fit.3mf (print first)
+#   make renders            # assembly, tray and fit PNGs -> renders/
+#   make clean              # delete the exported 3MFs
+#
+# Same rules as the root Makefile (which only globs the repo root, so
+# it never sees this folder):
+#   * every export ALWAYS re-runs — a skipped export means printing
+#     yesterday's geometry;
+#   * the object is named in the 3MF (make_separate_3mf.py);
+#   * every 3MF is sliced by OrcaSlicer (../orca_check.py), which prints
+#     the presets, time and filament, and fails the export (deleting the
+#     3MF) on any slicer warning. The presets are the `// ORCA:` lines in
+#     poker_chip_tray.scad. CHECK=0 skips it; `make -j2 all fit` slices
+#     both at once;
+#   * 3MFs are gitignored repo-wide. If you saved a slicer project over
+#     one of these names, build elsewhere: make OUTDIR=/tmp/chips
+#
+# Design record: PLAN.md.
+# ============================================================
+
+OPENSCAD ?= openscad
+EXPORT   := ../make_separate_3mf.py
+SLICE    := ../orca_check.py
+CHECK    ?= 1
+SCAD     := poker_chip_tray.scad
+OUTDIR   ?= .
+RENDERS  := renders
+
+PARTS    := tray fit
+VIEWS    := assembly tray fit
+PNGS     := $(addprefix $(RENDERS)/,$(addsuffix .png,$(VIEWS)))
+
+# Object name per part, as it shows on the plate (no `&`: it goes
+# into the 3MF's XML unescaped).
+NAME_tray := poker chip tray
+NAME_fit  := poker chip fit test
+
+# Camera per render: eye x,y,z,centre x,y,z. The assembly is a preview
+# (colours); the tray and the fit test are full renders.
+CAM_assembly := 210,-300,260,0,0,10
+CAM_tray     := 210,-300,260,0,0,10
+CAM_fit      := 90,-110,90,0,0,10
+
+.PHONY: all renders clean FORCE $(PARTS)
+.DELETE_ON_ERROR:
+
+all: $(OUTDIR)/tray.3mf
+
+$(PARTS): %: $(OUTDIR)/%.3mf
+	@:
+
+FORCE:
+
+$(OUTDIR)/%.3mf: $(SCAD) $(EXPORT) $(SLICE) FORCE | $(OUTDIR)
+	$(EXPORT) $(SCAD) $@ --openscad $(OPENSCAD) -D part=$* --names "$(NAME_$*)"
+	$(if $(filter 1,$(CHECK)),$(SLICE) $@ --scad $(SCAD))
+
+$(OUTDIR):
+	mkdir -p $@
+
+renders: $(PNGS)
+
+# (the folder is made in the recipe: a `renders` dir target would clash
+# with the phony `renders` goal above). --render takes an optional
+# argument, so it must come before -o, never right before $(SCAD).
+$(RENDERS)/%.png: $(SCAD) FORCE
+	@mkdir -p $(@D)
+	$(OPENSCAD) $(if $(filter tray fit,$*),--render) -o $@ -D 'part="$*"' \
+	    --imgsize=1600,1200 --colorscheme=Tomorrow --camera=$(CAM_$*) $(SCAD)
+
+clean:
+	rm -f $(addprefix $(OUTDIR)/,$(addsuffix .3mf,$(PARTS)))
