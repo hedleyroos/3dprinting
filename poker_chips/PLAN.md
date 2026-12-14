@@ -1,0 +1,137 @@
+# Plan: a tray for 100 poker chips
+
+Status: planned on 2026-12-14, **not built**. The model will be `poker_chips/poker_chip_tray.scad`, in a
+new folder `poker_chips/` with its own `Makefile` and this plan as `poker_chips/PLAN.md`. Repo ground rules:
+`../.github/copilot_instructions.md`.
+
+## Context
+
+The user wants trays to hold poker chips. Their words (2026-12-14):
+
+- "a tray holds 100 poker chips in total. A tray has 5 half-pipes, each holding 20 chips."
+- "Chips in adjacent half-pipes must not touch each other."
+- "In each half-pipe we need a center notch, so that the 20 chips inside are divided into two groups of
+  10. This makes it easier to grab 10 chips at a time, instead of having to count."
+
+**Decisions taken with the user on 2026-12-14. Do not reopen them:**
+
+| Question | Answer |
+|---|---|
+| Chip size | **40 mm diameter, 3.3 mm thick** (nominal, not measured: the fit test checks it) |
+| Centre notch | **Finger gap**: a 15 mm block in the middle of each channel, its top below the tray surface, so a fingertip fits between the two groups |
+| Filament | **PLA** (`SUNLU PLA+ 2.0 @Q2 0.4`, the repo default): the tray carries no real load |
+| Scope | **One bare tray first.** Extras come after it is printed and tried |
+
+## Design
+
+**Coordinates:** origin at the tray's centre on the bed. X runs across the 5 channels, Y along them, Z up.
+The tray prints as it is used: flat bottom on the bed, channels open upwards. Units are mm.
+
+- **Channel (half-pipe):** a half-cylinder along Y, radius `R = chip_d/2 + chip_clear` = 20 + 0.75 =
+  **20.75**. Its axis lies in the tray's top surface, so a chip's widest point is 0.75 mm below the surface
+  and its upper half (19.25 mm) stands clear above it for the fingers.
+- **Ridges:** `ridge_w` = 4 at the top surface between channels. Pitch = 2R + ridge_w = **45.5**, so chips
+  in neighbouring channels are **5.5 mm apart** (assert ≥ 3).
+- **Group pocket:** `chips_per_group × chip_t + group_slack` = 10 × 3.3 + 2 = **35** long. The slack takes
+  brand-to-brand thickness and lets the chips come out easily.
+- **Finger gap:** a block `gap_l` = 15 long in the middle of each channel. The channel is cut down to
+  `gap_drop` = 6 below the surface there: the block's top is flat, 5.25 mm below the chips' centres, and the
+  pocket above it follows the channel's curve. The block stands 14.75 above the channel bottom (assert
+  ≥ chip_d/4), so a chip can't slide over it.
+- **Walls:** `side_w` = 4 at the outer sides, `end_w` = 4 at the ends, flush with the top surface.
+  `floor_t` = 2.4 under the channel bottoms.
+- **Edges:** a 1 mm 45° chamfer along the channel lips and the gap pockets' lips (`lip`), for the hand and
+  for chips going in. Outer vertical corners rounded, `corner_r` = 4.
+- **Size:** W = 5 × 41.5 + 4 × 4 + 2 × 4 = **231.5**, L = 2 × 4 + 2 × 35 + 15 = **93**, H = 2.4 + 20.75 =
+  **23.15**. Assert W, L ≤ 270 and H ≤ 256 (the Q2's limits).
+- **Rough estimate, before slicing:** tray about 80–120 g, 4–7 h; fit test about 20 g, 1 h. S1 replaces
+  these with Orca's numbers.
+
+**Why it prints without supports:** every face of the channels and the gap pockets faces up, and every
+other face is vertical. Nothing faces down except the bed face. No wall has a free end: the ridges meet the
+end walls and the gap blocks, so the rule "Columns at free wall ends" asks for nothing.
+
+**Parts** (`part = "tray"; // tray | fit | assembly | clash`):
+
+- `tray`: the tray in print orientation (the default, and what `make` exports).
+- `fit`: one channel of the tray, full length, `side_w` walls both sides (about 49.5 × 93 mm). It tests the
+  channel radius, both group pockets with 20 real chips, and the finger gap. Same module, with 1 channel.
+- `assembly`: the tray with 100 phantom chips in colour, for looking at.
+- `clash`: `intersection()` of the tray with the 100 phantom chips. It must be empty. The phantom chips sit
+  on the channel axis (0.75 mm clear all round) and are spaced evenly in each pocket.
+
+**File:** standalone, in the repo's structure (header, Customizer groups, derived values, modules, render
+section), with the `/* [Quality] */` block (`$fa = 1; $fs = 0.4;`, no global `$fn`). `ORCA:` lines:
+
+```
+// ORCA: printer="Qidi Q2 0.4 nozzle @Q2 0.4" process="0.20mm Standard @Qidi Q2"
+// ORCA: filament="SUNLU PLA+ 2.0 @Q2 0.4" brim_type=no_brim
+```
+
+**Makefile** (`poker_chips/Makefile`), modelled on `medicine/Makefile`: `make` → `tray.3mf`, `make fit` →
+`fit.3mf`, `make renders` → `renders/assembly.png`, `renders/tray.png`, `renders/fit.png`, `make clean`.
+Every export always re-runs, uses `../make_separate_3mf.py` with `-D part=$*` and `--names "poker chip
+tray"` / `"poker chip fit test"` (no `&`), and runs `../orca_check.py <3mf> --scad poker_chip_tray.scad`;
+`CHECK=0` skips the check.
+
+**Stated exclusions (not in this build):** stacking, a lid, finger scoops at the ends, several trays on
+one plate, and lightening cavities under the ridges. Each waits until the user has tried the first tray.
+
+## Execution graph
+
+Single lane, in the main checkout `/data4/projects/3dprinting` on boo, on `develop`. No worktrees: the
+steps are sequential because S2 reviews S1's output. Every step is one subagent, `model: "opus"`.
+
+| Step | What | Depends on | Holds | Lane | Host | Effort |
+|---|---|---|---|---|---|---|
+| P | Write this plan to `poker_chips/PLAN.md`; commit it alone and push `develop` | — | — | main | boo | planning session |
+| S1 | Write the model and the Makefile; pass every gate below; report time and grams | P | OrcaSlicer CLI (not exclusive) | main | boo | high |
+| S2 | Check S1 independently against this plan and the repo rules; fix what is wrong; make the renders; write the status and the figures into `PLAN.md` | S1 | — | main | boo | high |
+| D | Orchestrator: if S1 and S2 made two or more calls, one decision sheet from maivonew's `docs/templates/decision-page.html`; else list the call in the chat. Report the figures | S2 | — | main | boo | — |
+| H | **The user:** print `fit.3mf`, put 20 of their chips in, try a 10-chip grab, and report | D | the printer | — | — | the user's hands |
+
+**Gates for S1 (S2 re-runs them all from scratch):**
+
+1. `openscad` renders `tray`, `fit`, `assembly` and `clash` with no `^ERROR` or `^WARNING` line, and every
+   assert holds.
+2. `clash` is empty: delete the old output first, then expect `Current top level object is empty`.
+3. `make fit` and `make` pass `orca_check.py` with no Orca warning. Report the time and the grams of both.
+4. Export `tray` and `fit` as binary STL (`--export-format=binstl`, `--render` before `-o`) to the
+   session's scratch folder, then run `python3 ../tools/overhang_scan.py <stl>` (expect nothing below 45°)
+   and `python3 ../tools/floating_scan.py <stl>` (expect nothing).
+5. If Orca gives more than 150 g for the tray, build nothing more and report: lightening is the user's
+   call.
+
+**git:** each step commits only its own paths, by name (`git add poker_chips/poker_chip_tray.scad
+poker_chips/Makefile poker_chips/PLAN.md`), on `develop`, in the repo's message style ("Poker chip tray:
+..."), with the attribution line, and pushes `develop`. 3MFs and `renders/` are gitignored. Never touch the
+other uncommitted files in the tree (`vacuum_crevice_nozzle.scad`, `lamp_shade/*`, `hole_plug.scad`, the
+logo and egg-dispenser files and the rest): they are the user's.
+
+**Calls while building:** make them, write each into `PLAN.md` under "Calls made", dated, with the reason
+and how to undo it, and go on. Ask first only for what costs money or needs the user's hands.
+
+## Verification
+
+- The gates above pass, in S1 and again in S2.
+- `renders/assembly.png` shows 5 channels of 2 × 10 chips with visible gaps between channels and a finger
+  gap in each.
+- Physical (step H): the 20 chips drop in and come out freely; chips in neighbouring channels don't touch;
+  a fingertip fits the gap and a group of 10 can be pinched out. If not, change only `chip_clear`,
+  `group_slack`, `gap_l` or `gap_drop`, re-run `make fit`, and print again before `make`.
+
+## Prompt for the build session
+
+> Build the poker chip tray in `/data4/projects/3dprinting` on boo, branch `develop`. Read
+> `.github/copilot_instructions.md` (the repo's rules), then `poker_chips/PLAN.md` in full. Work the
+> maivonew way: the main session only orchestrates. Run each step of the plan's execution graph (S1, then
+> S2) as one subagent with `model: "opus"` and `effort: "high"`, each with a self-contained brief that
+> names its step, its section of the plan, the files it may change, its gates, the git rules from the
+> plan, and asks for a short report (the commit sha, what shipped, each gate's result, Orca's time and
+> grams, the calls it made, anything unfinished). Check each report cheaply (the commit is on origin and
+> the plan's status line moved). A red gate goes back to a subagent. Do not block on me: make each call,
+> write it into the plan with the reason and how to undo it, and go on. Ask first only for what costs
+> money or needs my hands. At the end, if there are two or more calls, give me one decision sheet made
+> from `/data4/projects/maivonew/docs/templates/decision-page.html` (fill only its JSON block; `docPath`
+> `decisions/poker-chip-tray`); otherwise list them in the chat. Then tell me the tray's and the fit
+> test's time and grams, and that `poker_chips/fit.3mf` is ready to print.
