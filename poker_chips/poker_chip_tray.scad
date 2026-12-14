@@ -16,19 +16,21 @@
 //   * Ridges between channels are ridge_w wide at the top, so chips
 //     in neighbouring channels are (pitch - chip_d) apart and never
 //     touch.
-//   * Finger gap: a block gap_l long in the middle of each channel.
-//     Over it the channel is cut only gap_drop deep: the block's top
-//     is flat and the pocket above it follows the channel's curve.
-//   * A 45° chamfer (lip) runs along every channel lip and along the
-//     top edges of each finger-gap block, for the hand and for chips
-//     going in. The outer vertical corners are rounded (corner_r).
+//   * Finger gap: a low notch gap_l long at the base of each channel,
+//     in its middle. Its top is an arc that sags like the channel:
+//     notch_h above the channel bottom, meeting the channel wall
+//     notch_ang up each side. It keeps the two groups apart; above it
+//     the channel is open, so a fingertip fits between the groups.
+//   * A 45° chamfer (lip) runs along every channel lip, for the hand
+//     and for chips going in. The outer vertical corners are rounded
+//     (corner_r).
 //
 // PRINTING
 //   Printed as used: flat bottom on the bed, channels open upwards.
 //   Every face of the channels and pockets faces up and every other
 //   face is vertical, so nothing faces down but the bed face: no
-//   supports. No wall ends free (the ridges meet the end walls and
-//   the gap blocks), so no end columns are needed. PLA: the tray
+//   supports. No wall ends free (the ridges meet the end walls), so
+//   no end columns are needed. PLA: the tray
 //   carries no real load.
 // ORCA: printer="Qidi Q2 0.4 nozzle @Q2 0.4" process="0.20mm Standard @Qidi Q2"
 // ORCA: filament="SUNLU PLA+ 2.0 @Q2 0.4" brim_type=no_brim
@@ -75,13 +77,15 @@ end_w = 4;
 floor_t = 2.4;
 
 /* [Finger gap] */
-// Length of the block in the middle of each channel
+// Length of the notch in the middle of each channel
 gap_l = 15;
-// Depth of the channel over the block, below the top surface
-gap_drop = 6;
+// Height of the notch above the channel bottom
+notch_h = 3;
+// Where the notch meets the channel wall, in degrees up from the bottom
+notch_ang = 45;
 
 /* [Edges] */
-// 45° chamfer on the channel lips and the gap blocks' top edges
+// 45° chamfer on the channel lips
 lip = 1;
 // Radius of the outer vertical corners
 corner_r = 4;
@@ -103,8 +107,13 @@ pocket_l = chips_per_group * chip_t + group_slack; // one group's pocket
 inner_l = 2 * pocket_l + gap_l;                  // channel length
 H       = floor_t + R;                           // tray height (top surface)
 L       = inner_l + 2 * end_w;                   // tray length (Y)
-block_z = H - gap_drop;                          // top of the finger-gap block
-block_h = R - gap_drop;                          // block above the channel bottom
+// The notch's top arc, in the channel's cross-section with the axis at
+// the origin: through (0, notch_b) and the two points where it meets
+// the channel wall, (±R sin(notch_ang), notch_m). Centre (0, notch_c).
+notch_b = -R + notch_h;                          // notch top at the channel bottom
+notch_m = -R * cos(notch_ang);                   // height where it meets the wall
+notch_c = (notch_b * notch_b - R * R) / (2 * (notch_b - notch_m));
+notch_r = notch_c - notch_b;                     // radius of the top arc
 
 // Tray width (X) for n channels.
 function tray_w(n) = n * 2 * R + (n - 1) * ridge_w + 2 * side_w;
@@ -126,11 +135,12 @@ Wf = tray_w(1);
 assert(W <= 270 && L <= 270, str("tray ", W, " x ", L, " is larger than the 270 x 270 bed"));
 assert(H <= 256, str("tray is ", H, " high, over the Q2's 256"));
 assert(chip_gap >= 3, str("chips in neighbouring channels only ", chip_gap, " apart"));
-assert(block_h >= chip_d / 4,
-       str("finger-gap block only ", block_h, " above the channel bottom; chips would slide over it"));
+assert(notch_h >= 1.5, str("notch only ", notch_h, " high; chips would slide over it"));
+assert(notch_ang > 0 && notch_ang < 90, "notch must meet the channel wall below the lip");
+assert(notch_h < R * (1 - cos(notch_ang)),
+       "notch higher than where it meets the wall; its top would not sag");
 assert(chip_clear > 0, "chips need clearance in the channel");
 assert(group_slack > 0, "a group of chips needs slack in its pocket");
-assert(gap_drop > lip && block_h > lip, "the lip chamfer must fit on the finger-gap block");
 assert(2 * corner_r <= min(W, L) && corner_r <= min(side_w, end_w),
        "corner radius larger than the outer walls");
 assert(ridge_w > 2 * lip && side_w > lip, "chamfers would eat the ridges");
@@ -138,7 +148,7 @@ assert(floor_t >= 1.2, "floor too thin");
 
 echo(str("poker chip tray: ", W, " x ", L, " x ", H, " mm; fit test ", Wf, " x ", L,
          "; channel R ", R, ", pitch ", pitch, ", chips ", chip_gap, " apart, pocket ", pocket_l,
-         ", block ", block_h, " high"));
+         ", notch ", notch_h, " high"));
 
 // ------------------------------------------------------------
 // Modules
@@ -150,32 +160,28 @@ module body(w) {
         offset(r = corner_r) square([w - 2 * corner_r, L - 2 * corner_r], center = true);
 }
 
-// YZ profile of the finger-gap block, with its top edges chamfered.
-// Extruded across X and taken out of the channel cylinder, it leaves
-// the block standing in the channel. Reaches below the floor; only
-// its part inside the cylinder matters.
-module block_profile() {
-    b = gap_l / 2;
-    polygon([
-        [-b,          -1],
-        [ b,          -1],
-        [ b,          block_z - lip],
-        [ b - lip,    block_z],
-        [-(b - lip),  block_z],
-        [-b,          block_z - lip],
-    ]);
+// XZ profile of the finger-gap notch, with the channel axis at the
+// origin: what lies below the sagging top arc. Taken out of the
+// channel cylinder over gap_l, it leaves the notch standing at the
+// channel's base. It reaches past the channel; only its part inside
+// the cylinder matters.
+module notch_profile() {
+    difference() {
+        circle(r = R + 1);
+        translate([0, notch_c]) circle(r = notch_r);
+    }
 }
 
 // What is cut away for one channel at x = 0: the half-pipe less the
-// finger-gap block, plus the 45° lip chamfer along both lips.
+// finger-gap notch, plus the 45° lip chamfer along both lips.
 module channel_cut() {
     // Half-pipe, axis along Y at z = H, between the end walls.
     difference() {
         translate([0, -inner_l / 2, H])
             rotate([-90, 0, 0]) cylinder(r = R, h = inner_l);
-        // The block, extruded across X.
-        rotate([90, 0, 90])
-            linear_extrude(2 * R + 2, center = true) block_profile();
+        // The notch, extruded along Y over gap_l.
+        translate([0, 0, H]) rotate([90, 0, 0])
+            linear_extrude(gap_l, center = true) notch_profile();
     }
     // Lip chamfer: a 45° V along each lip. Its foot dips inside the
     // cylinder, so the chamfer meets the curve without a ledge.

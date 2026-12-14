@@ -1,10 +1,9 @@
 # Plan: a tray for 100 poker chips
 
-Status: **Built and checked.** S1 built the model `poker_chips/poker_chip_tray.scad` and its `Makefile`
-(`d92f4ed`); S2 checked them on 2026-12-14 with every gate green (see "Build log"). Orca: tray **3 h 04 min,
-113.6 g**; fit test **46 min, 27.4 g**. Step D done on 2026-12-14: one call (C1), so no decision sheet; it
-was listed in the chat. Next: the user pushes `develop` (user coder on boo has no GitHub key, so the
-build's commits are local), then step H (the user prints `fit.3mf`). Repo ground rules:
+Status: **Built and checked**, then the finger gap was changed at the user's word (2026-12-14): a low
+notch at the base of each channel replaces the block (see "Build log"). Every gate is green. Orca: tray
+**2 h 53 min, 106.2 g**; fit test **44 min, 25.9 g**. Next: the user pushes `develop` (user coder on boo has
+no GitHub key, so the build's commits are local), then step H (the user prints `fit.3mf`). Repo ground rules:
 `../.github/copilot_instructions.md`.
 
 ## Context
@@ -15,13 +14,15 @@ The user wants trays to hold poker chips. Their words (2026-12-14):
 - "Chips in adjacent half-pipes must not touch each other."
 - "In each half-pipe we need a center notch, so that the 20 chips inside are divided into two groups of
   10. This makes it easier to grab 10 chips at a time, instead of having to count."
+- After the build (2026-12-14): "those notches to divide groups of 10 should not be that prominent. Just
+  have them at the base of the half pipe. They can follow the countour of the halfpipe."
 
 **Decisions taken with the user on 2026-12-14. Do not reopen them:**
 
 | Question | Answer |
 |---|---|
 | Chip size | **40 mm diameter, 3.3 mm thick** (nominal, not measured: the fit test checks it) |
-| Centre notch | **Finger gap**: a 15 mm block in the middle of each channel, its top below the tray surface, so a fingertip fits between the two groups |
+| Centre notch | **Finger gap**: a 15 mm long notch in the middle of each channel, so a fingertip fits between the two groups. Changed by the user after the build (2026-12-14): a **low notch at the base** whose top follows the channel's curve, not the tall flat-topped block |
 | Filament | **PLA** (`SUNLU PLA+ 2.0 @Q2 0.4`, the repo default): the tray carries no real load |
 | Scope | **One bare tray first.** Extras come after it is printed and tried |
 
@@ -37,22 +38,22 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
   in neighbouring channels are **5.5 mm apart** (assert ≥ 3).
 - **Group pocket:** `chips_per_group × chip_t + group_slack` = 10 × 3.3 + 2 = **35** long. The slack takes
   brand-to-brand thickness and lets the chips come out easily.
-- **Finger gap:** a block `gap_l` = 15 long in the middle of each channel. The channel is cut down to
-  `gap_drop` = 6 below the surface there: the block's top is flat, 5.25 mm below the chips' centres, and the
-  pocket above it follows the channel's curve. The block stands 14.75 above the channel bottom (assert
-  ≥ chip_d/4), so a chip can't slide over it.
+- **Finger gap:** a low notch `gap_l` = 15 long at the base of each channel, in its middle. Its top is an
+  arc that sags like the channel: `notch_h` = 3 above the channel bottom, meeting the channel wall
+  `notch_ang` = 45° up each side (arc radius 36.5). A chip must lift 3 mm to cross it (assert
+  `notch_h` ≥ 1.5). Above it the channel is open, so a fingertip fits between the two groups. (Until the
+  change of 2026-12-14 this was a flat-topped block standing 14.75 above the channel bottom.)
 - **Walls:** `side_w` = 4 at the outer sides, `end_w` = 4 at the ends, flush with the top surface.
   `floor_t` = 2.4 under the channel bottoms.
-- **Edges:** a 1 mm 45° chamfer along the channel lips and the gap pockets' lips (`lip`), for the hand and
-  for chips going in. Outer vertical corners rounded, `corner_r` = 4.
+- **Edges:** a 1 mm 45° chamfer along the channel lips (`lip`), for the hand and for chips going in. Outer vertical corners rounded, `corner_r` = 4.
 - **Size:** W = 5 × 41.5 + 4 × 4 + 2 × 4 = **231.5**, L = 2 × 4 + 2 × 35 + 15 = **93**, H = 2.4 + 20.75 =
   **23.15**. Assert W, L ≤ 270 and H ≤ 256 (the Q2's limits).
-- **Estimate (Orca, S1 and S2, 2026-12-14; PLA, `0.20mm Standard @Qidi Q2`):** tray **3 h 04 min, 113.6 g**;
-  fit test **46 min, 27.4 g**.
+- **Estimate (Orca, 2026-12-14, with the low notch; PLA, `0.20mm Standard @Qidi Q2`):** tray **2 h 53 min,
+  106.2 g**; fit test **44 min, 25.9 g**. (With the block: 3 h 04 min, 113.6 g and 46 min, 27.4 g.)
 
-**Why it prints without supports:** every face of the channels and the gap pockets faces up, and every
+**Why it prints without supports:** every face of the channels and the notches faces up, and every
 other face is vertical. Nothing faces down except the bed face. No wall has a free end: the ridges meet the
-end walls and the gap blocks, so the rule "Columns at free wall ends" asks for nothing.
+end walls, so the rule "Columns at free wall ends" asks for nothing.
 
 **Parts** (`part = "tray"; // tray | fit | assembly | clash`):
 
@@ -121,7 +122,7 @@ and how to undo it, and go on. Ask first only for what costs money or needs the 
   gap in each.
 - Physical (step H): the 20 chips drop in and come out freely; chips in neighbouring channels don't touch;
   a fingertip fits the gap and a group of 10 can be pinched out. If not, change only `chip_clear`,
-  `group_slack`, `gap_l` or `gap_drop`, re-run `make fit`, and print again before `make`.
+  `group_slack`, `gap_l` or `notch_h`, re-run `make fit`, and print again before `make`.
 
 ## Build log
 
@@ -146,9 +147,19 @@ the same as S1. Gate 4: no down-facing area and 0 floating places in both parts.
 renders show the five channels of 2 × 10 chips, the gaps between channels and the finger gaps. C1 is
 sound: the block's top edges are the gap pocket's only lips besides the channel lip. No new calls.
 
+Notch change (2026-12-14, hands-on with the user, not a subagent step): the user found the finger-gap
+block too prominent and asked for notches at the base of the half-pipe that follow its contour. The block
+(`block_profile()`, `gap_drop`) is replaced by `notch_profile()`: a notch 15 long whose top is an arc
+through 3 mm above the channel bottom, meeting the channel wall 45° up each side (`notch_h`, `notch_ang`).
+C1's chamfer went with the block. Gates re-run: four parts render with no `^ERROR` or `^WARNING`; `clash`
+is empty; both overhang scans show no down-facing area and both floating scans 0 places; `make` and `make
+fit` pass Orca with no warnings, tray 2 h 53 min, 106.2 g, fit test 44 min, 25.9 g (aux fan 20% and 40%).
+The renders show the low curved notch at the base of each channel, with the groups of 10 apart.
+
 ## Calls made
 
-- **C1 (2026-12-14): "the gap pockets' lips" read as the finger-gap block's two top edges.** Along the
+- **C1 (2026-12-14), obsolete since the notch change: the low notch has no chamfer.** "The gap pockets'
+  lips" read as the finger-gap block's two top edges. Along the
   top surface the gap pocket's lip is the channel lip itself, which the channel chamfer already covers,
   so the only other lips of the gap pocket are the block's edges facing the chip pockets. They get the
   same 1 mm 45° chamfer (`lip`), which faces up and prints without support. Undo: in `block_profile()`
