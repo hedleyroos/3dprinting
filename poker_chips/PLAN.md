@@ -1,8 +1,9 @@
 # Plan: a tray for 100 poker chips
 
-Status: **Built and checked**, then the finger gap was changed at the user's word (2026-12-14): a low
-notch at the base of each channel replaces the block, raised to 5 mm (see "Build log"). Every gate is
-green. Orca: tray **2 h 57 min, 107.6 g**; fit test **44 min, 26.2 g**. Next: the user pushes `develop` (user coder on boo has
+Status: **Built and checked**, then changed at the user's word (2026-12-14, see "Build log"): a low
+divider 2 mm long and 5 mm high at the base of each channel replaces the block, and the tray's length
+along the channels is fixed at **75.85 mm**. Every gate is green. Orca: tray **2 h 28 min, 90.9 g**; fit
+test **38 min, 22.0 g**. Next: the user pushes `develop` (user coder on boo has
 no GitHub key, so the build's commits are local), then step H (the user prints `fit.3mf`). Repo ground rules:
 `../.github/copilot_instructions.md`.
 
@@ -16,13 +17,18 @@ The user wants trays to hold poker chips. Their words (2026-12-14):
   10. This makes it easier to grab 10 chips at a time, instead of having to count."
 - After the build (2026-12-14): "those notches to divide groups of 10 should not be that prominent. Just
   have them at the base of the half pipe. They can follow the countour of the halfpipe."
+- Then: "We need to make that divider thinner, even if it means a finger wont fit. We must get the outer
+  width to 75.85mm." (The user's "width" is the length along the channels, 93 mm at the time.) They chose
+  option A (end walls 2.4, divider 2, the rest as slack) and confirmed the chips are 3.3 mm, measured with
+  calipers.
 
 **Decisions taken with the user on 2026-12-14. Do not reopen them:**
 
 | Question | Answer |
 |---|---|
-| Chip size | **40 mm diameter, 3.3 mm thick** (nominal, not measured: the fit test checks it) |
-| Centre notch | **Finger gap**: a 15 mm long notch in the middle of each channel, so a fingertip fits between the two groups. Changed by the user after the build (2026-12-14): a **low notch at the base** whose top follows the channel's curve, not the tall flat-topped block |
+| Chip size | **40 mm diameter, 3.3 mm thick**; the thickness measured with calipers by the user (2026-12-14) |
+| Centre notch | **Finger gap**: a 15 mm long notch in the middle of each channel, so a fingertip fits between the two groups. Changed by the user after the build (2026-12-14): a **low notch at the base** whose top follows the channel's curve, not the tall flat-topped block. Then **2 mm long**, so the tray is 75.85 mm long; a finger no longer fits, which the user accepted |
+| Tray length | **75.85 mm** outer, along the channels (the user, 2026-12-14): option A, end walls 2.4, divider 2, the rest as slack |
 | Filament | **PLA** (`SUNLU PLA+ 2.0 @Q2 0.4`, the repo default): the tray carries no real load |
 | Scope | **One bare tray first.** Extras come after it is printed and tried |
 
@@ -36,20 +42,21 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
   and its upper half (19.25 mm) stands clear above it for the fingers.
 - **Ridges:** `ridge_w` = 4 at the top surface between channels. Pitch = 2R + ridge_w = **45.5**, so chips
   in neighbouring channels are **5.5 mm apart** (assert ≥ 3).
-- **Group pocket:** `chips_per_group × chip_t + group_slack` = 10 × 3.3 + 2 = **35** long. The slack takes
-  brand-to-brand thickness and lets the chips come out easily.
-- **Finger gap:** a low notch `gap_l` = 15 long at the base of each channel, in its middle. Its top is an
+- **Group pocket:** `chips_per_group × chip_t + group_slack` = 10 × 3.3 + 1.525 = **34.525** long. The
+  outer length `tray_l` = 75.85 is fixed, and `group_slack` is what it leaves: (75.85 − 2 × 2.4 − 2) / 2 −
+  33 = **1.525** (assert ≥ 1), so the chips still come out easily.
+- **Divider:** a low notch `gap_l` = 2 long at the base of each channel, in its middle. Its top is an
   arc that sags like the channel: `notch_h` = 5 above the channel bottom, meeting the channel wall
   `notch_ang` = 60° up each side (arc radius 32.7). A chip must lift 5 mm to cross it (assert
-  `notch_h` ≥ 1.5). Above it the channel is open, so a fingertip fits between the two groups. (Until the
-  change of 2026-12-14 this was a flat-topped block standing 14.75 above the channel bottom.)
-- **Walls:** `side_w` = 4 at the outer sides, `end_w` = 4 at the ends, flush with the top surface.
+  `notch_h` ≥ 1.5). (Until the changes of 2026-12-14 this was a flat-topped block 15 long, standing
+  14.75 above the channel bottom, as a finger gap.)
+- **Walls:** `side_w` = 4 at the outer sides, `end_w` = 2.4 at the ends (assert ≥ 2), flush with the top surface.
   `floor_t` = 2.4 under the channel bottoms.
-- **Edges:** a 1 mm 45° chamfer along the channel lips (`lip`), for the hand and for chips going in. Outer vertical corners rounded, `corner_r` = 4.
-- **Size:** W = 5 × 41.5 + 4 × 4 + 2 × 4 = **231.5**, L = 2 × 4 + 2 × 35 + 15 = **93**, H = 2.4 + 20.75 =
+- **Edges:** a 1 mm 45° chamfer along the channel lips (`lip`), for the hand and for chips going in. Outer vertical corners rounded, `corner_r` = 2.4 (no more than the end walls).
+- **Size:** W = 5 × 41.5 + 4 × 4 + 2 × 4 = **231.5**, L = 2 × 2.4 + 2 × 34.525 + 2 = **75.85**, H = 2.4 + 20.75 =
   **23.15**. Assert W, L ≤ 270 and H ≤ 256 (the Q2's limits).
-- **Estimate (Orca, 2026-12-14, with the 5 mm notch; PLA, `0.20mm Standard @Qidi Q2`):** tray **2 h 57 min,
-  107.6 g**; fit test **44 min, 26.2 g**. (With the block: 3 h 04 min, 113.6 g and 46 min, 27.4 g.)
+- **Estimate (Orca, 2026-12-14, 75.85 long; PLA, `0.20mm Standard @Qidi Q2`):** tray **2 h 28 min,
+  90.9 g**; fit test **38 min, 22.0 g**. (93 long with the block: 3 h 04 min, 113.6 g and 46 min, 27.4 g.)
 
 **Why it prints without supports:** every face of the channels and the notches faces up, and every
 other face is vertical. Nothing faces down except the bed face. No wall has a free end: the ridges meet the
@@ -121,8 +128,8 @@ and how to undo it, and go on. Ask first only for what costs money or needs the 
 - `renders/assembly.png` shows 5 channels of 2 × 10 chips with visible gaps between channels and a finger
   gap in each.
 - Physical (step H): the 20 chips drop in and come out freely; chips in neighbouring channels don't touch;
-  a fingertip fits the gap and a group of 10 can be pinched out. If not, change only `chip_clear`,
-  `group_slack`, `gap_l` or `notch_h`, re-run `make fit`, and print again before `make`.
+  the divider keeps the groups apart and a group of 10 can be taken out. If not, change only `chip_clear`,
+  `gap_l` or `notch_h` (the slack follows from `tray_l`), re-run `make fit`, and print again before `make`.
 
 ## Build log
 
@@ -161,6 +168,14 @@ Notch raised (2026-12-14, hands-on): the user asked to raise the notches a bit. 
 the arc now rises about as much as the notch is high, as before). Gates re-run, all green: four renders
 clean, `clash` empty, no down-facing area, 0 floating places, Orca no warnings; tray 2 h 57 min, 107.6 g,
 fit test 44 min, 26.2 g. Undo: set `notch_h` = 3 and `notch_ang` = 45.
+
+Length fixed at 75.85 (2026-12-14, hands-on): the user needs the tray 75.85 long along the channels and
+chose option A. New parameter `tray_l` = 75.85; `group_slack` is now derived from it (2 → 1.525 per
+group), `end_w` 4 → 2.4, `gap_l` 15 → 2, `corner_r` 4 → 2.4. New asserts: slack ≥ 1, the length equals
+`tray_l`, end walls ≥ 2 and divider ≥ 1.6. Gates re-run, all green: four renders clean, `clash` empty,
+no down-facing area, 0 floating places, Orca no warnings; tray 2 h 28 min, 90.9 g, fit test 38 min,
+22.0 g. Undo: make `group_slack` a parameter of 2 again and set `end_w` = 4, `gap_l` = 15, `corner_r` = 4
+(the tray is then 93 long).
 
 ## Calls made
 

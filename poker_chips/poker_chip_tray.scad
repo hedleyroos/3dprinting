@@ -6,9 +6,11 @@
 //
 // WHAT IT IS
 //   Five half-pipe CHANNELS side by side, each holding 20 chips
-//   standing on edge. A FINGER GAP in the middle of each channel
+//   standing on edge. A DIVIDER in the middle of each channel
 //   splits its 20 chips into two groups of 10, so a group of 10
-//   can be pinched out without counting.
+//   can be taken out without counting. The tray's outer length
+//   along the channels is fixed (tray_l); the slack in each group's
+//   pocket is what is left over.
 //   * Channel: a half-cylinder of radius R = chip_d/2 + chip_clear,
 //     its axis in the tray's top surface. A chip's widest point sits
 //     chip_clear below the surface; its upper half stands clear above
@@ -16,11 +18,10 @@
 //   * Ridges between channels are ridge_w wide at the top, so chips
 //     in neighbouring channels are (pitch - chip_d) apart and never
 //     touch.
-//   * Finger gap: a low notch gap_l long at the base of each channel,
+//   * Divider: a low notch gap_l long at the base of each channel,
 //     in its middle. Its top is an arc that sags like the channel:
 //     notch_h above the channel bottom, meeting the channel wall
-//     notch_ang up each side. It keeps the two groups apart; above it
-//     the channel is open, so a fingertip fits between the groups.
+//     notch_ang up each side. It keeps the two groups apart.
 //   * A 45° chamfer (lip) runs along every channel lip, for the hand
 //     and for chips going in. The outer vertical corners are rounded
 //     (corner_r).
@@ -38,7 +39,7 @@
 // PARTS
 //   tray     — the tray in print orientation (what `make` exports)
 //   fit      — one channel, full length, side walls both sides:
-//              tests the radius, both pockets and the finger gap
+//              tests the radius, both pockets and the divider
 //              with 20 real chips (`make fit`)
 //   assembly — the tray with 100 phantom chips in colour
 //   clash    — intersection of the tray and the 100 phantom chips;
@@ -55,16 +56,16 @@ part = "tray";  // [tray, fit, assembly, clash]
 /* [Chips] */
 // Chip diameter (nominal; the fit test checks it)
 chip_d = 40;
-// Chip thickness (nominal)
+// Chip thickness (measured with calipers by the user)
 chip_t = 3.3;
 // Radial clearance between a chip and its channel
 chip_clear = 0.75;
-// Chips per group (one group each side of the finger gap)
+// Chips per group (one group each side of the divider)
 chips_per_group = 10;
-// Extra length per group, for brand-to-brand thickness and easy removal
-group_slack = 2;
 
 /* [Tray] */
+// Outer length along the channels (required; the group slack follows from it)
+tray_l = 75.85;
 // Channels across the tray
 n_channels = 5;
 // Ridge width at the top surface, between channels
@@ -72,13 +73,13 @@ ridge_w = 4;
 // Outer side walls, at the top surface
 side_w = 4;
 // End walls
-end_w = 4;
+end_w = 2.4;
 // Floor under the channel bottoms
 floor_t = 2.4;
 
-/* [Finger gap] */
-// Length of the notch in the middle of each channel
-gap_l = 15;
+/* [Divider] */
+// Length of the divider (notch) along the channel, in its middle
+gap_l = 2;
 // Height of the notch above the channel bottom
 notch_h = 5;
 // Where the notch meets the channel wall, in degrees up from the bottom
@@ -88,7 +89,7 @@ notch_ang = 60;
 // 45° chamfer on the channel lips
 lip = 1;
 // Radius of the outer vertical corners
-corner_r = 4;
+corner_r = 2.4;
 
 /* [Quality] */
 $fa = 1;   // Minimum angle — 1° gives max 360 facets per full circle
@@ -103,6 +104,8 @@ eps = 0.01;
 R       = chip_d / 2 + chip_clear;               // channel radius
 pitch   = 2 * R + ridge_w;                       // channel spacing
 chip_gap = pitch - chip_d;                       // chip to chip, across a ridge
+// Slack per group: what tray_l leaves after the walls, the divider and the chips.
+group_slack = (tray_l - 2 * end_w - gap_l) / 2 - chips_per_group * chip_t;
 pocket_l = chips_per_group * chip_t + group_slack; // one group's pocket
 inner_l = 2 * pocket_l + gap_l;                  // channel length
 H       = floor_t + R;                           // tray height (top surface)
@@ -140,7 +143,10 @@ assert(notch_ang > 0 && notch_ang < 90, "notch must meet the channel wall below 
 assert(notch_h < R * (1 - cos(notch_ang)),
        "notch higher than where it meets the wall; its top would not sag");
 assert(chip_clear > 0, "chips need clearance in the channel");
-assert(group_slack > 0, "a group of chips needs slack in its pocket");
+assert(group_slack >= 1, str("only ", group_slack, " slack per group of ", chips_per_group,
+       " chips; they would jam"));
+assert(abs(L - tray_l) < 0.001, str("tray ", L, " long, not ", tray_l));
+assert(end_w >= 2 && gap_l >= 1.6, "end walls or divider too thin to print well");
 assert(2 * corner_r <= min(W, L) && corner_r <= min(side_w, end_w),
        "corner radius larger than the outer walls");
 assert(ridge_w > 2 * lip && side_w > lip, "chamfers would eat the ridges");
@@ -148,7 +154,7 @@ assert(floor_t >= 1.2, "floor too thin");
 
 echo(str("poker chip tray: ", W, " x ", L, " x ", H, " mm; fit test ", Wf, " x ", L,
          "; channel R ", R, ", pitch ", pitch, ", chips ", chip_gap, " apart, pocket ", pocket_l,
-         ", notch ", notch_h, " high"));
+         " (slack ", group_slack, "), divider ", gap_l, " x ", notch_h, " high"));
 
 // ------------------------------------------------------------
 // Modules
@@ -160,7 +166,7 @@ module body(w) {
         offset(r = corner_r) square([w - 2 * corner_r, L - 2 * corner_r], center = true);
 }
 
-// XZ profile of the finger-gap notch, with the channel axis at the
+// XZ profile of the divider (a notch), with the channel axis at the
 // origin: what lies below the sagging top arc. Taken out of the
 // channel cylinder over gap_l, it leaves the notch standing at the
 // channel's base. It reaches past the channel; only its part inside
@@ -173,7 +179,7 @@ module notch_profile() {
 }
 
 // What is cut away for one channel at x = 0: the half-pipe less the
-// finger-gap notch, plus the 45° lip chamfer along both lips.
+// divider, plus the 45° lip chamfer along both lips.
 module channel_cut() {
     // Half-pipe, axis along Y at z = H, between the end walls.
     difference() {
@@ -213,7 +219,7 @@ module chip() {
 }
 
 // The phantom chips for n channels: chips_per_group each side of
-// every finger gap, on the channel axis, spaced evenly in the pocket.
+// every divider, on the channel axis, spaced evenly in the pocket.
 chip_colours = ["firebrick", "royalblue", "seagreen", "dimgray", "ivory"];
 module chips(n) {
     for (i = [0 : n - 1])
