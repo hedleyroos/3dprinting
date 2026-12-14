@@ -2,8 +2,9 @@
 
 Status: **Built and checked.** S1 built the model `poker_chips/poker_chip_tray.scad` and its `Makefile`
 (`d92f4ed`); S2 checked them on 2026-12-14 with every gate green (see "Build log"). Orca: tray **3 h 04 min,
-113.6 g**; fit test **46 min, 27.4 g**. Next: the orchestrator's step D, then step H (the user prints
-`fit.3mf`). The build's commits are local on boo and wait for the user to push them. Repo ground rules:
+113.6 g**; fit test **46 min, 27.4 g**. Step D done on 2026-12-14: one call (C1), so no decision sheet; it
+was listed in the chat. Next: the user pushes `develop` (user coder on boo has no GitHub key, so the
+build's commits are local), then step H (the user prints `fit.3mf`). Repo ground rules:
 `../.github/copilot_instructions.md`.
 
 ## Context
