@@ -80,9 +80,9 @@ floor_t = 2.4;
 // Length of the notch in the middle of each channel
 gap_l = 15;
 // Height of the notch above the channel bottom
-notch_h = 3;
+notch_h = 5;
 // Where the notch meets the channel wall, in degrees up from the bottom
-notch_ang = 45;
+notch_ang = 60;
 
 /* [Edges] */
 // 45° chamfer on the channel lips

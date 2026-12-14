@@ -1,8 +1,8 @@
 # Plan: a tray for 100 poker chips
 
 Status: **Built and checked**, then the finger gap was changed at the user's word (2026-12-14): a low
-notch at the base of each channel replaces the block (see "Build log"). Every gate is green. Orca: tray
-**2 h 53 min, 106.2 g**; fit test **44 min, 25.9 g**. Next: the user pushes `develop` (user coder on boo has
+notch at the base of each channel replaces the block, raised to 5 mm (see "Build log"). Every gate is
+green. Orca: tray **2 h 57 min, 107.6 g**; fit test **44 min, 26.2 g**. Next: the user pushes `develop` (user coder on boo has
 no GitHub key, so the build's commits are local), then step H (the user prints `fit.3mf`). Repo ground rules:
 `../.github/copilot_instructions.md`.
 
@@ -39,8 +39,8 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
 - **Group pocket:** `chips_per_group × chip_t + group_slack` = 10 × 3.3 + 2 = **35** long. The slack takes
   brand-to-brand thickness and lets the chips come out easily.
 - **Finger gap:** a low notch `gap_l` = 15 long at the base of each channel, in its middle. Its top is an
-  arc that sags like the channel: `notch_h` = 3 above the channel bottom, meeting the channel wall
-  `notch_ang` = 45° up each side (arc radius 36.5). A chip must lift 3 mm to cross it (assert
+  arc that sags like the channel: `notch_h` = 5 above the channel bottom, meeting the channel wall
+  `notch_ang` = 60° up each side (arc radius 32.7). A chip must lift 5 mm to cross it (assert
   `notch_h` ≥ 1.5). Above it the channel is open, so a fingertip fits between the two groups. (Until the
   change of 2026-12-14 this was a flat-topped block standing 14.75 above the channel bottom.)
 - **Walls:** `side_w` = 4 at the outer sides, `end_w` = 4 at the ends, flush with the top surface.
@@ -48,8 +48,8 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
 - **Edges:** a 1 mm 45° chamfer along the channel lips (`lip`), for the hand and for chips going in. Outer vertical corners rounded, `corner_r` = 4.
 - **Size:** W = 5 × 41.5 + 4 × 4 + 2 × 4 = **231.5**, L = 2 × 4 + 2 × 35 + 15 = **93**, H = 2.4 + 20.75 =
   **23.15**. Assert W, L ≤ 270 and H ≤ 256 (the Q2's limits).
-- **Estimate (Orca, 2026-12-14, with the low notch; PLA, `0.20mm Standard @Qidi Q2`):** tray **2 h 53 min,
-  106.2 g**; fit test **44 min, 25.9 g**. (With the block: 3 h 04 min, 113.6 g and 46 min, 27.4 g.)
+- **Estimate (Orca, 2026-12-14, with the 5 mm notch; PLA, `0.20mm Standard @Qidi Q2`):** tray **2 h 57 min,
+  107.6 g**; fit test **44 min, 26.2 g**. (With the block: 3 h 04 min, 113.6 g and 46 min, 27.4 g.)
 
 **Why it prints without supports:** every face of the channels and the notches faces up, and every
 other face is vertical. Nothing faces down except the bed face. No wall has a free end: the ridges meet the
@@ -155,6 +155,12 @@ C1's chamfer went with the block. Gates re-run: four parts render with no `^ERRO
 is empty; both overhang scans show no down-facing area and both floating scans 0 places; `make` and `make
 fit` pass Orca with no warnings, tray 2 h 53 min, 106.2 g, fit test 44 min, 25.9 g (aux fan 20% and 40%).
 The renders show the low curved notch at the base of each channel, with the groups of 10 apart.
+
+Notch raised (2026-12-14, hands-on): the user asked to raise the notches a bit. `notch_h` 3 → 5, and
+`notch_ang` 45° → 60° so the top still sags like the channel (at 5 mm and 45° it would be nearly flat;
+the arc now rises about as much as the notch is high, as before). Gates re-run, all green: four renders
+clean, `clash` empty, no down-facing area, 0 floating places, Orca no warnings; tray 2 h 57 min, 107.6 g,
+fit test 44 min, 26.2 g. Undo: set `notch_h` = 3 and `notch_ang` = 45.
 
 ## Calls made
 
