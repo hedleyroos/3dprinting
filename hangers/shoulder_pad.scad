@@ -58,8 +58,8 @@ n_pads = 2;
 arm_w = 7.7;
 // Largest arm height, top to bottom (measured 9.6-9.8)
 arm_h = 9.8;
-// Neck corner to the outside of the bent tip, along the arm (photo estimate; a tape reading replaces it)
-arm_run = 212;
+// Neck corner to the outside of the bent tip, along the arm (the user's tape reading)
+arm_run = 205;
 // The strut and the bent tip are always further than this from the neck corner
 strut_from = 150;
 

@@ -1,7 +1,6 @@
 # Plan: wide shoulder pads for the existing plastic hangers
 
-Status: S1, S2 and D done 2026-12-31. Waiting for H1, the user's fit test with `hangers/fit.3mf`.
-Do not print `pads.3mf` before S3: its length is still an estimate.
+Status: S1, S2, D, H1 and S3 done 2026-12-31. `hangers/pads.3mf` has the final size and is ready for H2, print and glue.
 
 ## Context
 
@@ -20,7 +19,7 @@ All hanger models move into one new folder, `hangers/`. The only one so far is `
 | Arm section | round or oval | user |
 | Neck to strut | 180 mm | user, measured |
 | Total width, tip to tip | 425 mm | user, measured |
-| Neck corner to outside of bent tip, along the arm | about 212 mm | **photo estimate, can be 15 mm out** |
+| Neck corner to outside of bent tip, along the arm | 205 mm, both arms | user, measured (H1) |
 | Arm slope | about 27° | photo |
 | Material | plastic, type unknown | user |
 
@@ -44,11 +43,11 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
 | `slot_clear` | 0.1 per side | slot width = 7.7 + 2 × 0.1 = 7.9; chosen by the user in H1 |
 | `skirt_t` | 3.2 | wall beside the slot at its mouth |
 | `skirt_bot` | h = -14 | bottom of the skirts, about 4 mm below the arm |
-| `arm_run` | 212 | neck corner to outside of tip; **the user's tape reading replaces it** |
+| `arm_run` | 205 | neck corner to outside of tip, the user's tape reading |
 | `neck_gap` | 8 | the pad starts this far from the neck corner, to clear the hook's lower bend |
 | `tip_slack`, `cap` | 2, 3 | free space past the tip, then the closed end |
 
-- Pad length = `arm_run - neck_gap + tip_slack + cap` = 209 mm. The finished hanger is about 435 mm wide.
+- Pad length = `arm_run - neck_gap + tip_slack + cap` = 202 mm. The finished hanger is about 435 mm wide.
 - The slot is open at the bottom with a half-round top. The strut and the bent tip pass down between the
   skirts. With the oval arm in a parallel slot, this stops the pad from rolling.
 - The underside slopes straight from the outer edge to the skirt.
@@ -62,7 +61,7 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
   the pins lock the pad on even if the glue lets go of the hanger.
 - The jacket's weight presses the pad onto the arm. The pins only resist lifting.
 
-**Printing.** PLA, standing on the neck end, about 209 mm tall, no supports.
+**Printing.** PLA, standing on the neck end, about 202 mm tall, no supports.
 - The wings then bend within the layers, not across them. Lying flat, the crown or the slot would need supports.
 - The slot's closed end is a 7.9 mm bridge between two walls. It is the only flat down-facing area allowed.
 - Two repo rules were checked and add no part here. The skirts thicken into the body within 7 mm, so they
@@ -80,7 +79,7 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
 | Plate | Time | Filament |
 |---|---|---|
 | `fit.3mf`, three slices | 40 min | 17.5 g |
-| `pads.3mf`, two pads for one hanger | 2 h 33 min | 80.1 g, so 40 g per pad |
+| `pads.3mf`, two pads for one hanger | 2 h 27 min | 77.6 g, so 39 g per pad |
 
 **Values of `part`:**
 - `plate`: `n_pads` pads (default 2), looped at the top level of the render section, at least 20 mm apart for the brims.
@@ -120,8 +119,8 @@ one before it. S1 and S2 are one subagent each, with `model: "opus"`.
 | S1 | Move the suit hanger, add the photo, write the model and the Makefile, pass the gates (done 2026-12-31) | P | - | main | this machine | high |
 | S2 | Check S1 independently from scratch, fix what is wrong, make and look at the renders, write figures and status into the plan (done 2026-12-31) | S1 | - | main | this machine | high |
 | D | If any call needs the user's word, one decision sheet from `~/.claude/templates/decision-page.html`; otherwise none. Report time and grams (done 2026-12-31: no call needed the user's word, so no sheet) | S2 | - | main | this machine | main session |
-| H1 | **User:** print `fit.3mf` and do the checks below | D | printer | - | - | the user's hands |
-| S3 | Set `arm_run` and `slot_clear` from H1, re-run the gates, commit, export `pads.3mf` | H1 | - | main | this machine | small edit, done with the user |
+| H1 | **User:** print `fit.3mf` and do the checks below (done 2026-12-31) | D | printer | - | - | the user's hands |
+| S3 | Set `arm_run` and `slot_clear` from H1, re-run the gates, commit, export `pads.3mf` (done 2026-12-31) | H1 | - | main | this machine | small edit, done with the user |
 | H2 | **User:** print `pads.3mf`, then fit and glue | S3 | printer | - | - | the user's hands |
 
 **Gates for S1, S2 and S3:**
@@ -153,10 +152,13 @@ Before you slice: `orca_check.py` leaves the slices only 2 mm apart, so their br
 4. Tape reading on **both** arms, along the arm: from the neck corner to the outermost point of the bent tip. The neck corner is
    where the straight top of the arm would meet the hook's stem without the curve. S3 uses the longer reading.
 
-**H1 results so far** (2026-12-31):
+**H1 results** (2026-12-31):
 - Check 1: the slice with 1 groove is best, so `slot_clear` = 0.1.
 - Check 3, strut: that slice fits over the strut and lines up easily there.
-- Still open: check 2 (pin), check 3 near the neck, check 4 (tape reading on both arms).
+- Check 4: the straight part of each arm is 180 mm, and 205 mm to the end of the bent tip, so `arm_run` = 205. Two such arms
+  plus the neck come to about the measured 425 mm, which the longer photo estimates did not.
+- The slice does not get tight anywhere on the arm.
+- Not answered: check 2 (pin), and check 3 at 8 mm from the neck corner. The dry fit in H2 shows both.
 
 **H2, fitting:**
 1. Roughen the arm with sandpaper and wipe it with alcohol.
@@ -190,6 +192,7 @@ Before you slice: `orca_check.py` leaves the slices only 2 mm apart, so their br
 - **`arm_run` stays 212 until H1** (2026-12-31, S2): a new measurement of the photo gives about 214 mm on the left arm and 219 mm on the
   right, a few mm uncertain. At 212 the slot ends at 214, too short for the right arm. The fit test does not depend on it. With one
   length for both arms, the pad on the shorter arm ends about 5 mm further past its tip. Undo: set `arm_run` per arm in S3.
+  Settled in S3: the user measured 205 mm on both arms.
 - **The 2 mm spacing in the 3MF files stays** (2026-12-31, S2): the model keeps 20 mm, but the shared `orca_check.py` arranges the plate again.
   Slices and pads moved 20 mm apart also slice without a warning, for about 1 minute more. Undo: change `orca_check.py`.
 - **`make renders` has three more views** (2026-12-31, S2): `underside`, `tip` and `fit_slots`, to see the strut and the tip in the slot.
