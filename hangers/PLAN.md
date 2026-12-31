@@ -154,6 +154,16 @@ attribution line, then push. All other uncommitted files in the tree are the use
 - **Pins as well as glue** (2026-12-31): the plastic is unknown and may not take super glue. Undo: leave the pins out.
 - **Pads end about 5 mm past the tip** (2026-12-31): the user's choice, after 425 mm turned out to be the real width. Undo:
   raise `cap`.
+- **The phantom arm in `clash` has round ends and parallel sides** (2026-12-31, S1): every oval of 7.7 x 9.8 fits inside that
+  shape, so it is the hardest arm to clear. Undo: change `arm()` in `shoulder_pad.scad`.
+- **The 0.4 mm bed chamfer also goes round the slot** (2026-12-31, S1): the first layers spread a little, and would narrow the slot at
+  the neck end and in each fit slice, which would spoil the fit test. Undo: remove the `hull()` in `cut_up()`.
+- **The outer edge has a 3 mm radius** (2026-12-31, S1): the plan asks for a rounded edge without a number, and 3 mm rounds nearly all
+  of the 5 mm height. Undo: change `edge_r`.
+- **The fit slices' pin hole is 5 mm from the upper end as printed** (2026-12-31, S1): away from the brim and the first layers. Undo:
+  set `fit_pin = 20`.
+- **`make clean` does not delete `suit_hanger.3mf`** (2026-12-31, S1): it may be a saved slicer project. `make suit_hanger`
+  without `OUTDIR` does overwrite it, as in the root before. Undo: add it to the `clean` rule.
 
 ## Prompt for the build session
 
