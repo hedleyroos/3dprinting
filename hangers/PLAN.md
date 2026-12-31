@@ -1,6 +1,6 @@
 # Plan: wide shoulder pads for the existing plastic hangers
 
-Status: S1 and S2 done 2026-12-31. Waiting for H1, the user's fit test with `hangers/fit.3mf`.
+Status: S1, S2 and D done 2026-12-31. Waiting for H1, the user's fit test with `hangers/fit.3mf`.
 Do not print `pads.3mf` before S3: its length is still an estimate.
 
 ## Context
@@ -119,7 +119,7 @@ one before it. S1 and S2 are one subagent each, with `model: "opus"`.
 | P | Write this plan to `hangers/PLAN.md`, commit it alone, push (done 2026-12-31) | - | - | main | this machine | planning session |
 | S1 | Move the suit hanger, add the photo, write the model and the Makefile, pass the gates (done 2026-12-31) | P | - | main | this machine | high |
 | S2 | Check S1 independently from scratch, fix what is wrong, make and look at the renders, write figures and status into the plan (done 2026-12-31) | S1 | - | main | this machine | high |
-| D | If any call needs the user's word, one decision sheet from `~/.claude/templates/decision-page.html`; otherwise none. Report time and grams | S2 | - | main | this machine | main session |
+| D | If any call needs the user's word, one decision sheet from `~/.claude/templates/decision-page.html`; otherwise none. Report time and grams (done 2026-12-31: no call needed the user's word, so no sheet) | S2 | - | main | this machine | main session |
 | H1 | **User:** print `fit.3mf` and do the checks below | D | printer | - | - | the user's hands |
 | S3 | Set `arm_run` and `slot_clear` from H1, re-run the gates, commit, export `pads.3mf` | H1 | - | main | this machine | small edit, done with the user |
 | H2 | **User:** print `pads.3mf`, then fit and glue | S3 | printer | - | - | the user's hands |
