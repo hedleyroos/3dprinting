@@ -42,7 +42,7 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
 | `edge_h` | 5 | height of the outer edge, rounded so that it leaves no line in the cloth |
 | `slot_clear` | 0.1 per side | slot width = 7.7 + 2 × 0.1 = 7.9; chosen by the user in H1 |
 | `skirt_t` | 3.2 | wall beside the slot at its mouth |
-| `skirt_bot` | h = -14 | bottom of the skirts, about 4 mm below the arm |
+| `skirt_bot` | h = -9 | bottom of the skirts, past the arm's widest point; the arm shows about 0.8 mm below them |
 | `arm_run` | 205 | neck corner to outside of tip, the user's tape reading |
 | `neck_gap` | 8 | the pad starts this far from the neck corner, to clear the hook's lower bend |
 | `tip_slack`, `cap` | 2, 3 | free space past the tip, then the closed end |
@@ -54,17 +54,13 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
 - The outer end is rounded with a 5 mm radius.
 - The bed end has a 0.4 mm chamfer, and the slot mouth a 0.8 mm lead-in.
 
-**Fixing.** The hangers may be polypropylene, which super glue barely sticks to, so the glue is not trusted alone.
-- Two 2.1 mm holes run front to back through both skirts, just below the arm: centre at
-  `h = -(9.8 + 0.15 + 1.05) = -11`, at 30 and 120 mm from the pad's neck end, both clear of the strut.
-- A piece of 1.75 mm filament goes through each hole under the arm and is cut flush. PLA glues well to PLA, so
-  the pins lock the pad on even if the glue lets go of the hanger.
-- The jacket's weight presses the pad onto the arm. The pins only resist lifting.
+**Fixing.** Super glue only. The jacket's weight presses the pad onto the arm, so the glue only has to stop the pad from lifting.
+The hangers may be polypropylene, which super glue barely sticks to, so H2 starts with a glue test.
 
 **Printing.** PLA, standing on the neck end, about 202 mm tall, no supports.
 - The wings then bend within the layers, not across them. Lying flat, the crown or the slot would need supports.
 - The slot's closed end is a 7.9 mm bridge between two walls. It is the only flat down-facing area allowed.
-- Two repo rules were checked and add no part here. The skirts thicken into the body within 7 mm, so they
+- Two repo rules were checked and add no part here. The skirts are short and thicken into the body, so they
   are not thin free walls and need no column. The arm supports the pad along its length and no layer lies along
   the slot walls, so no collar is needed.
 
@@ -78,19 +74,19 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
 
 | Plate | Time | Filament |
 |---|---|---|
-| `fit.3mf`, three slices | 40 min | 17.5 g |
-| `pads.3mf`, two pads for one hanger | 2 h 27 min | 77.6 g, so 39 g per pad |
+| `fit.3mf`, three slices | 33 min | 14.5 g |
+| `pads.3mf`, two pads for one hanger | 2 h 08 min | 65.5 g, so 33 g per pad |
 
 **Values of `part`:**
 - `plate`: `n_pads` pads (default 2), looped at the top level of the render section, at least 20 mm apart for the brims.
-- `fit`: three 25 mm slices with `slot_clear` 0.1, 0.2 and 0.35. Each has one pin hole 5 mm from an end, and
+- `fit`: three 25 mm slices with `slot_clear` 0.1, 0.2 and 0.35. Each has
   1, 2 or 3 shallow grooves along the crown to tell them apart. Time and grams are in the table above.
 - `assembly`: both pads in colour on a phantom hanger with the 27° slope.
-- `clash`: the pad intersected with the largest phantom arm (7.7 × 9.8), its pins, and a 7.7 mm thick block below the
+- `clash`: the pad intersected with the largest phantom arm (7.7 × 9.8) and a 7.7 mm thick block below the
   whole arm. The block is the arm's path as the pad drops on. It also stands for the strut and the bent tip
   wherever they really are. Must be empty.
 
-**Asserts:** pad height ≤ 250; plate plus brims within 270 × 270; both pins less than 150 mm from the neck corner.
+**Asserts:** pad height ≤ 250; plate plus brims within 270 × 270; the skirts reach at least 2 mm past the arm's widest point.
 
 ## Files
 
@@ -128,7 +124,7 @@ one before it. S1 and S2 are one subagent each, with `model: "opus"`.
 2. `clash` is empty. Delete the old output first, then expect `Current top level object is empty`.
 3. `make fit` and `make pads` pass `orca_check.py` with no warning. Record time and grams.
 4. Export `plate` and `fit` as binary STL to the session scratchpad and run `tools/overhang_scan.py` and
-   `tools/floating_scan.py`. Only the slot's end bridge, the tops of the pin holes and the bed chamfer may show.
+   `tools/floating_scan.py`. Only the slot's end bridge and the bed chamfer may show.
 5. If a pad is over 45 g, stop adding features and report it.
 6. S1 and S2 only: `make suit_hanger OUTDIR=<scratchpad>` gives the same result as in the root before the move. If it
    already failed the slicer check there, report that and do not fix it.
@@ -158,13 +154,14 @@ Before you slice: `orca_check.py` leaves the slices only 2 mm apart, so their br
 - Check 4: the straight part of each arm is 180 mm, and 205 mm to the end of the bent tip, so `arm_run` = 205. Two such arms
   plus the neck come to about the measured 425 mm, which the longer photo estimates did not.
 - The slice does not get tight anywhere on the arm.
-- Not answered: check 2 (pin), and check 3 at 8 mm from the neck corner. The dry fit in H2 shows both.
+- Not answered: check 3 at 8 mm from the neck corner. The dry fit in H2 shows it. Check 2 fell away with the pins.
 
 **H2, fitting:**
-1. Roughen the arm with sandpaper and wipe it with alcohol.
-2. Cut away the brim, also inside the slot. Dry-fit the pad, then push both filament pins through to check them. Take it all off again.
-3. Put super glue gel in the slot. Gel fills the gap; thin glue runs out.
-4. Press the pad on, push the pins in, put a drop of glue on each pin end, and cut the pins flush.
+1. Glue test: glue a scrap of PLA to the hanger's bottom bar and try to break it off the next day. If it comes off easily, do not
+   rely on super glue: choose another way to fix the pads first.
+2. Cut away the brim, also inside the slot. Dry-fit both pads and check that each sits fully down at the neck end. Take them off again.
+3. Roughen the arm with sandpaper and wipe it with alcohol.
+4. Put super glue gel in the slot. Gel fills the gap; thin glue runs out. Press the pad on.
 5. After a day, hang the heaviest jacket on it. The pads must not roll, slide or lift.
 
 ## Calls made
@@ -172,6 +169,7 @@ Before you slice: `orca_check.py` leaves the slices only 2 mm apart, so their br
 - **PLA, not ABS** (2026-12-31): the user's choice. The arm carries the load along the whole pad. Undo: change the filament on
   the `ORCA:` line and print the fit test again.
 - **Pins as well as glue** (2026-12-31): the plastic is unknown and may not take super glue. Undo: leave the pins out.
+  Undone the same day, see the last call.
 - **Pads end about 5 mm past the tip** (2026-12-31): the user's choice, after 425 mm turned out to be the real width. Undo:
   raise `cap`.
 - **The phantom arm in `clash` has round ends and parallel sides** (2026-12-31, S1): every oval of 7.7 x 9.8 fits inside that
@@ -180,12 +178,10 @@ Before you slice: `orca_check.py` leaves the slices only 2 mm apart, so their br
   the neck end and in each fit slice, which would spoil the fit test. Undo: remove the `hull()` in `cut_up()`.
 - **The outer edge has a 3 mm radius** (2026-12-31, S1): the plan asks for a rounded edge without a number, and 3 mm rounds nearly all
   of the 5 mm height. Undo: change `edge_r`.
-- **The fit slices' pin hole is 5 mm from the upper end as printed** (2026-12-31, S1): away from the brim and the first layers. Undo:
-  set `fit_pin = 20`.
 - **`make clean` does not delete `suit_hanger.3mf`** (2026-12-31, S1): it may be a saved slicer project. `make suit_hanger`
   without `OUTDIR` does overwrite it, as in the root before. Undo: add it to the `clean` rule.
 - **The block in `clash` runs below the whole arm, not only from 150 mm out** (2026-12-31, S2): a bar across the slot nearer the neck
-  would stop the pad from dropping on, and the shorter block did not find it. Undo: start the block at `strut_from` in `obstacles()`.
+  would stop the pad from dropping on, and the shorter block did not find it. Undo: start the block at 150 in `obstacles()`.
 - **`neck_gap` stays 8** (2026-12-31, S2): on the photo the top of the arm rises more than 0.3 mm above its straight line until 7.7 mm
   from the neck corner on the left arm and 6.4 mm on the right, each about 1.5 mm uncertain. That is too close to decide, so H1
   check 3 tests it. Undo: raise `neck_gap`; the pad gets shorter by the same amount.
@@ -197,6 +193,9 @@ Before you slice: `orca_check.py` leaves the slices only 2 mm apart, so their br
   Slices and pads moved 20 mm apart also slice without a warning, for about 1 minute more. Undo: change `orca_check.py`.
 - **`make renders` has three more views** (2026-12-31, S2): `underside`, `tip` and `fit_slots`, to see the strut and the tip in the slot.
   Undo: take them out of `VIEWS` in the Makefile.
+- **Skirts 9 mm deep instead of 14, and no pins** (2026-12-31): the user's choice, to save material. Measured for two pads: 65.5 g
+  and 2 h 08 min, against 77.6 g and 2 h 27 min. A slot only at the neck and the strut came to 66.9 g, with a weaker middle. Undo:
+  take `shoulder_pad.scad` from commit 944e59a.
 
 ## Prompt for the build session
 

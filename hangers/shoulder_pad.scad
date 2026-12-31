@@ -15,19 +15,15 @@
 //   * Slot: open at the bottom, with a half-round top that sits on the
 //     arm. The hanger's strut and its bent tip pass down between the
 //     skirts. The outer end is closed and rounded.
-//   * Pins: two holes run front to back through both skirts, just
-//     below the arm. A piece of 1.75 mm filament goes through each and
-//     is cut flush, so the pad stays on if the glue lets go of the
-//     hanger (it may be polypropylene).
+//   Glue alone holds the pad on. The jacket presses it onto the arm.
 //
 // PRINTING
 //   Standing on the neck end, no supports, PLA. The wings then bend
 //   within the layers, not across them. Every face along the arm is
 //   vertical. What faces down is the end of the slot (a flat bridge
-//   as wide as the slot, between the skirts), the tops of the pin
-//   holes and the 45° chamfer at the bed. The skirts thicken into the
-//   body straight away, so they are not thin free walls and need no
-//   column.
+//   as wide as the slot, between the skirts) and the 45° chamfer at
+//   the bed. The skirts thicken into the body straight away, so they
+//   are not thin free walls and need no column.
 // ORCA: printer="Qidi Q2 0.4 nozzle @Q2 0.4" process="0.20mm Standard @Qidi Q2"
 // ORCA: filament="SUNLU PLA+ 2.0 @Q2 0.4" brim_type=outer_only brim_width=8
 // ORCA: wall_loops=2 sparse_infill_density=8% sparse_infill_pattern=gyroid
@@ -37,7 +33,7 @@
 //   fit      — three short slices with different slot clearances,
 //              marked by 1, 2 or 3 grooves on the crown (`make fit`)
 //   assembly — both pads in colour on a phantom hanger
-//   clash    — intersection of a pad with the largest arm, its pins and
+//   clash    — intersection of a pad with the largest arm and
 //              a block below the arm (its path as the pad drops on, the
 //              strut and the bent tip); must be empty
 //
@@ -60,8 +56,6 @@ arm_w = 7.7;
 arm_h = 9.8;
 // Neck corner to the outside of the bent tip, along the arm (the user's tape reading)
 arm_run = 205;
-// The strut and the bent tip are always further than this from the neck corner
-strut_from = 150;
 
 /* [Pad] */
 // Front-to-back width
@@ -89,27 +83,15 @@ slot_clear = 0.1;
 // Wall beside the slot at its mouth
 skirt_t = 3.2;
 // Bottom of the skirts (h)
-skirt_bot = -14;
+skirt_bot = -9;
 // 45° lead-in at the slot mouth
 lead_in = 0.8;
-
-/* [Pins] */
-// Hole for a piece of 1.75 mm filament
-pin_hole_d = 2.1;
-// Filament diameter
-pin_d = 1.75;
-// Gap between the bottom of the largest arm and the top of the hole
-pin_gap = 0.15;
-// Hole positions, from the pad's neck end
-pin_z = [30, 120];
 
 /* [Fit test] */
 // Length of each slice
 fit_l = 25;
 // slot_clear of the slices with 1, 2 and 3 grooves
 fit_clear = [0.1, 0.2, 0.35];
-// Pin hole to the slice's upper end
-fit_pin = 5;
 // Width of a marking groove
 groove_w = 1.2;
 // Depth of a marking groove
@@ -145,7 +127,6 @@ bar_z = -118;      // trouser bar below the neck corners (photo)
 pad_l   = arm_run - neck_gap + tip_slack + cap;  // pad length = print height
 half_w  = pad_w / 2;
 crown_R = (half_w * half_w + crown_drop * crown_drop) / (2 * crown_drop);
-pin_h   = -(arm_h + pin_gap + pin_hole_d / 2);   // hole centre
 sect_h  = roof - skirt_bot;                      // section height
 pitch   = sect_h + plate_gap;                    // part spacing on the plate
 neck_x  = hanger_w / 2 - arm_run * cos(slope);   // neck corner from the hanger's middle
@@ -164,16 +145,13 @@ assert(row_len(n_pads) <= bed && pad_w + 2 * brim <= bed,
        str(n_pads, " pads with brims need ", row_len(n_pads), " mm of a ", bed, " mm bed"));
 assert(row_len(len(fit_clear)) <= bed, "fit slices with brims do not fit the bed");
 assert(plate_gap >= 20 && plate_gap > 2 * brim, "brims of neighbouring parts would touch");
-assert(max(pin_z) + neck_gap < strut_from,
-       str("a pin is ", max(pin_z) + neck_gap, " from the neck corner; the strut can start at ", strut_from));
-assert(min(pin_z) > pin_hole_d, "pin hole too close to the neck end");
-assert(pin_h - pin_hole_d / 2 - skirt_bot >= 1.5, "too little skirt below the pin holes");
+assert(skirt_bot + lead_in <= -arm_h / 2 - 2, "skirts too short to stop the pad from rolling on the arm");
 assert(roof - groove_d >= 2.4, "roof too thin under the marking grooves");
 assert(slot_w(max(fit_clear)) / 2 + skirt_t < half_w, "skirts wider than the pad");
 assert(cap >= 2, "closed end too thin");
 
 echo(str("shoulder pad: ", pad_w, " x ", sect_h, " x ", pad_l, " mm, slot ", slot_w(slot_clear),
-         " wide; pins ", [for (p = pin_z) p + neck_gap], " from the neck corner; plate ",
+         " wide; plate ",
          pad_w + 2 * brim, " x ", row_len(n_pads), " with brims"));
 
 // ------------------------------------------------------------
@@ -242,16 +220,10 @@ module slot(c, l) {
     cut_up(l) slot_mouth(c);
 }
 
-// A rod front to back through both skirts, at height z along the arm.
-module pin(d, z) {
-    translate([0, pin_h, z]) rotate([0, 90, 0]) cylinder(d = d, h = pad_w + 2, center = true);
-}
-
 module pad() {
     difference() {
         body(slot_clear, pad_l, end_r);
         slot(slot_clear, pad_l - cap);
-        for (z = pin_z) pin(pin_hole_d, z);
     }
 }
 
@@ -262,7 +234,6 @@ module fit_slice(i) {
     difference() {
         body(c, fit_l, 0);
         slot(c, fit_l + 1);
-        pin(pin_hole_d, fit_l - fit_pin);
         for (k = [0 : i]) let (y = (k - i / 2) * groove_pitch)
             translate([y - groove_w / 2, crown_h(y) - groove_d, -1])
                 cube([groove_w, groove_d + 2, fit_l + 2]);
@@ -284,13 +255,12 @@ module arm() {
         for (h = [-arm_w / 2, arm_w / 2 - arm_h]) translate([0, h]) circle(d = arm_w);
 }
 
-// Everything the pad must clear, in the arm frame: the arm, the pins,
+// Everything the pad must clear, in the arm frame: the arm,
 // and a block below the whole arm. The block is the arm's path as the
 // pad drops on from above, and it also stands for the strut and the
 // bent tip wherever they are.
 module obstacles() {
     arm();
-    to_arm() for (z = pin_z) pin(pin_d, z);
     translate([0, -arm_w / 2, skirt_bot - 20])
         cube([arm_run, arm_w, 20 - skirt_bot - arm_h / 2]);
 }
@@ -338,7 +308,6 @@ if (part == "plate") {
     color("white") phantom_hanger();
     color("steelblue") on_side(-1) to_arm() pad();
     color("darkorange") on_side(1) to_arm() pad();
-    color("dimgray") for (side = [-1, 1]) on_side(side) to_arm() for (z = pin_z) pin(pin_d, z);
 } else if (part == "clash") {
     intersection() {
         to_arm() pad();
