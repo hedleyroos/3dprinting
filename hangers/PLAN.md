@@ -41,7 +41,7 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
 | `roof` | 4 | material above the arm at the centre |
 | `crown_drop` | 6 | how far the curved top falls from centre to edge |
 | `edge_h` | 5 | height of the outer edge, rounded so that it leaves no line in the cloth |
-| `slot_clear` | 0.2 per side | slot width = 7.7 + 2 × 0.2 = 8.1 |
+| `slot_clear` | 0.1 per side | slot width = 7.7 + 2 × 0.1 = 7.9; chosen by the user in H1 |
 | `skirt_t` | 3.2 | wall beside the slot at its mouth |
 | `skirt_bot` | h = -14 | bottom of the skirts, about 4 mm below the arm |
 | `arm_run` | 212 | neck corner to outside of tip; **the user's tape reading replaces it** |
@@ -64,7 +64,7 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
 
 **Printing.** PLA, standing on the neck end, about 209 mm tall, no supports.
 - The wings then bend within the layers, not across them. Lying flat, the crown or the slot would need supports.
-- The slot's closed end is an 8.1 mm bridge between two walls. It is the only flat down-facing area allowed.
+- The slot's closed end is a 7.9 mm bridge between two walls. It is the only flat down-facing area allowed.
 - Two repo rules were checked and add no part here. The skirts thicken into the body within 7 mm, so they
   are not thin free walls and need no column. The arm supports the pad along its length and no layer lies along
   the slot walls, so no collar is needed.
@@ -152,6 +152,11 @@ Before you slice: `orca_check.py` leaves the slices only 2 mm apart, so their br
    hook hold it up there? If so, how far from the corner does it sit down?
 4. Tape reading on **both** arms, along the arm: from the neck corner to the outermost point of the bent tip. The neck corner is
    where the straight top of the arm would meet the hook's stem without the curve. S3 uses the longer reading.
+
+**H1 results so far** (2026-12-31):
+- Check 1: the slice with 1 groove is best, so `slot_clear` = 0.1.
+- Check 3, strut: that slice fits over the strut and lines up easily there.
+- Still open: check 2 (pin), check 3 near the neck, check 4 (tape reading on both arms).
 
 **H2, fitting:**
 1. Roughen the arm with sandpaper and wipe it with alcohol.

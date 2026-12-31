@@ -84,8 +84,8 @@ cap = 3;
 end_r = 5;
 
 /* [Slot] */
-// Clearance per side between the largest arm and the slot
-slot_clear = 0.2;
+// Clearance per side between the largest arm and the slot (0.1 chosen in the fit test)
+slot_clear = 0.1;
 // Wall beside the slot at its mouth
 skirt_t = 3.2;
 // Bottom of the skirts (h)
