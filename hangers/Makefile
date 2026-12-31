@@ -5,7 +5,7 @@
 #   make pads               # the same
 #   make fit                # three-slice fit test -> fit.3mf (print first)
 #   make suit_hanger        # the full printed hanger -> suit_hanger.3mf
-#   make renders            # assembly, plate and fit PNGs -> renders/
+#   make renders            # PNGs of the assembly, plate and fit test -> renders/
 #   make clean              # delete pads.3mf and fit.3mf
 #
 # Same rules as the root Makefile (which only globs the repo root, so
@@ -34,7 +34,7 @@ OUTDIR   ?= .
 RENDERS  ?= renders
 
 PAD      := shoulder_pad.scad
-VIEWS    := assembly plate fit
+VIEWS    := assembly underside tip plate fit fit_slots
 PNGS     := $(addprefix $(RENDERS)/,$(addsuffix .png,$(VIEWS)))
 
 # Model per target, its `part` (suit_hanger has none: it uses the file's
@@ -46,11 +46,22 @@ PART_pads        := plate
 PART_fit         := fit
 NAMES_fit        := fit 1 groove,fit 2 grooves,fit 3 grooves
 
-# Camera per render: eye x,y,z,centre x,y,z. The assembly is a preview
-# (colours); the plate and the fit test are full renders.
+# The `part` and the camera (eye x,y,z,centre x,y,z) of each render. The
+# assembly is a preview (colours); the plate and the fit test are full
+# renders. `underside` looks up at the slots, the struts and the tips;
+# `tip` is the same, close to the right tip.
+VIEW_assembly  := assembly
+VIEW_underside := assembly
+VIEW_tip       := assembly
+VIEW_plate     := plate
+VIEW_fit       := fit
+VIEW_fit_slots := fit
 CAM_assembly := 250,-900,300,0,0,-20
 CAM_plate    := 380,-620,430,0,0,100
 CAM_fit      := 110,190,150,0,0,8
+CAM_underside := 0,-520,-760,0,0,-40
+CAM_tip       := 150,-130,-330,185,0,-85
+CAM_fit_slots := 20,-150,95,0,0,8
 
 .PHONY: all pads fit suit_hanger renders clean FORCE
 .DELETE_ON_ERROR:
@@ -76,7 +87,7 @@ renders: $(PNGS)
 # argument, so it must come before -o, never right before $(PAD).
 $(RENDERS)/%.png: $(PAD) FORCE
 	@mkdir -p $(@D)
-	$(OPENSCAD) $(if $(filter plate fit,$*),--render) -o $@ -D 'part="$*"' \
+	$(OPENSCAD) $(if $(filter plate fit,$(VIEW_$*)),--render) -o $@ -D 'part="$(VIEW_$*)"' \
 	    --imgsize=1600,1200 --colorscheme=Tomorrow --camera=$(CAM_$*) $(PAD)
 
 clean:

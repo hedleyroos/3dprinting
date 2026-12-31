@@ -38,7 +38,8 @@
 //              marked by 1, 2 or 3 grooves on the crown (`make fit`)
 //   assembly — both pads in colour on a phantom hanger
 //   clash    — intersection of a pad with the largest arm, its pins and
-//              a block for the strut and the bent tip; must be empty
+//              a block below the arm (its path as the pad drops on, the
+//              strut and the bent tip); must be empty
 //
 // COORDINATES
 //   Section: y is front to back, h is up from the TOP OF THE ARM.
@@ -284,12 +285,14 @@ module arm() {
 }
 
 // Everything the pad must clear, in the arm frame: the arm, the pins,
-// and a block for the strut and the bent tip wherever they are.
+// and a block below the whole arm. The block is the arm's path as the
+// pad drops on from above, and it also stands for the strut and the
+// bent tip wherever they are.
 module obstacles() {
     arm();
     to_arm() for (z = pin_z) pin(pin_d, z);
-    translate([strut_from, -arm_w / 2, skirt_bot - 20])
-        cube([arm_run - strut_from, arm_w, 20 - skirt_bot - arm_h / 2]);
+    translate([0, -arm_w / 2, skirt_bot - 20])
+        cube([arm_run, arm_w, 20 - skirt_bot - arm_h / 2]);
 }
 
 // Arm frame to the hanger, side = -1 (left) or +1 (right).
