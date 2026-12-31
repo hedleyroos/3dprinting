@@ -67,15 +67,15 @@ The hangers may be polypropylene, which super glue barely sticks to, so H2 start
 ```
 // ORCA: printer="Qidi Q2 0.4 nozzle @Q2 0.4" process="0.20mm Standard @Qidi Q2"
 // ORCA: filament="SUNLU PLA+ 2.0 @Q2 0.4" brim_type=outer_only brim_width=8
-// ORCA: wall_loops=2 sparse_infill_density=8% sparse_infill_pattern=gyroid
+// ORCA: wall_loops=2 sparse_infill_density=8% sparse_infill_pattern=gyroid arrange=0
 ```
 
 **Time and grams** (OrcaSlicer, 2026-12-31, brims included, no warnings):
 
 | Plate | Time | Filament |
 |---|---|---|
-| `fit.3mf`, three slices | 33 min | 14.5 g |
-| `pads.3mf`, two pads for one hanger | 2 h 08 min | 65.5 g, so 33 g per pad |
+| `fit.3mf`, three slices | 33 min | 14.6 g |
+| `pads.3mf`, two pads for one hanger | 2 h 06 min | 65.7 g, so 33 g per pad |
 
 **Values of `part`:**
 - `plate`: `n_pads` pads (default 2), looped at the top level of the render section, at least 20 mm apart for the brims.
@@ -138,8 +138,7 @@ attribution line, then push. All other uncommitted files in the tree are the use
 
 **H1, with the fit test and the hanger:**
 
-Before you slice: `orca_check.py` leaves the slices only 2 mm apart, so their brims join. In OrcaSlicer, move them about
-20 mm apart. After printing, cut away the brim, **also the thin film inside the slot**. If it stays, the slice cannot drop on.
+After printing, cut away the brim, **also the thin film inside the slot**. If it stays, the slice cannot drop on.
 
 1. Which slice (1, 2 or 3 grooves) drops over the arm by hand with the least wobble?
 2. Does a piece of filament pass through its hole under the arm?
@@ -191,11 +190,15 @@ Before you slice: `orca_check.py` leaves the slices only 2 mm apart, so their br
   Settled in S3: the user measured 205 mm on both arms.
 - **The 2 mm spacing in the 3MF files stays** (2026-12-31, S2): the model keeps 20 mm, but the shared `orca_check.py` arranges the plate again.
   Slices and pads moved 20 mm apart also slice without a warning, for about 1 minute more. Undo: change `orca_check.py`.
+  Undone the same day, see the last call.
 - **`make renders` has three more views** (2026-12-31, S2): `underside`, `tip` and `fit_slots`, to see the strut and the tip in the slot.
   Undo: take them out of `VIEWS` in the Makefile.
 - **Skirts 9 mm deep instead of 14, and no pins** (2026-12-31): the user's choice, to save material. Measured for two pads: 65.5 g
   and 2 h 08 min, against 77.6 g and 2 h 27 min. A slot only at the neck and the strut came to 66.9 g, with a weaker middle. Undo:
   take `shoulder_pad.scad` from commit 944e59a.
+- **The 3MF files keep the model's own 20 mm spacing** (2026-12-31): the user asked for it. `orca_check.py` has a new setting for the
+  `ORCA:` line, `arrange=0`: it keeps the model's layout and centres it on the bed. Models without it are arranged as before.
+  Up to 8 pads (four hangers) fit on one plate. Undo: take `arrange=0` off the `ORCA:` line.
 
 ## Prompt for the build session
 

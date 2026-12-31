@@ -26,7 +26,7 @@
 //   are not thin free walls and need no column.
 // ORCA: printer="Qidi Q2 0.4 nozzle @Q2 0.4" process="0.20mm Standard @Qidi Q2"
 // ORCA: filament="SUNLU PLA+ 2.0 @Q2 0.4" brim_type=outer_only brim_width=8
-// ORCA: wall_loops=2 sparse_infill_density=8% sparse_infill_pattern=gyroid
+// ORCA: wall_loops=2 sparse_infill_density=8% sparse_infill_pattern=gyroid arrange=0
 //
 // PARTS
 //   plate    — n_pads pads in print orientation (`make pads`)

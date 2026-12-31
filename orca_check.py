@@ -23,6 +23,12 @@ comment lines starting `// ORCA:`. Each holds shell-style key=value words:
     accept=                         a slicer warning that is fine for this model,
                                     matched as a substring (repeatable). Say why
                                     in a comment next to it.
+    arrange=0                       keep the model's own layout, centred on the
+                                    bed. Without it Orca arranges the plate and
+                                    leaves about 2 mm between parts, whatever
+                                    the model says, so wide brims join. Not for
+                                    a part nearly as wide as the bed: Orca's
+                                    CLI refuses it unless it arranges.
     anything else                   an Orca setting overridden on top of the
                                     presets. The sliced G-code is checked to
                                     show that it took, so a misspelt key fails.
@@ -135,7 +141,8 @@ DEFAULTS = {
 # `curr_bed_type="Textured PEI Plate"` on an ORCA line changes it.
 BED_TYPE = "High Temp Plate"
 KINDS = {"printer": "machine", "process": "process", "filament": "filament"}
-META_KEYS = set(KINDS) | {"note", "accept"}
+META_KEYS = set(KINDS) | {"note", "accept", "arrange"}
+NO_ARRANGE = ["--arrange", "0"]    # for a model with arrange=0
 TIMEOUT_S = 1800
 
 # The fans decided here, by material (see the docstring).
@@ -181,7 +188,7 @@ def read_orca_lines(scad):
 
 
 def parse_words(words, where):
-    presets, overrides, notes, accept = {}, {}, [], []
+    presets, overrides, notes, accept, arrange = {}, {}, [], [], True
     for w in words:
         if "=" not in w:
             fail(f"{where}: '{w}' is not key=value")
@@ -190,11 +197,15 @@ def parse_words(words, where):
             notes.append(v)
         elif k == "accept":
             accept.append(v)
+        elif k == "arrange":
+            if v not in ("0", "1"):
+                fail(f"{where}: arrange={v} must be 0 or 1")
+            arrange = v == "1"
         elif k in KINDS:
             presets[k] = v
         else:
             overrides[k] = v
-    return presets, overrides, notes, accept
+    return presets, overrides, notes, accept, arrange
 
 
 # ---------------------------------------------------------------- presets
@@ -467,6 +478,56 @@ def bed_size(printer):
             float(printer.get("printable_height", 0) or 0))
 
 
+def centre_on_bed(model, printer):
+    """Shift the build items of an exported 3MF, all by the same amount, so that
+    the layout's middle is the bed's middle. Rewrites the file in place. One
+    that Orca wrote (its meshes are in other files) is already placed."""
+    pts = [tuple(map(float, p.split("x"))) for p in printer.get("printable_area", [])]
+    if not pts:
+        fail("arrange=0: the printer preset has no printable_area")
+    try:
+        with zipfile.ZipFile(model) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        xml = parts["3D/3dmodel.model"].decode()
+    except (zipfile.BadZipFile, KeyError):
+        fail(f"arrange=0 needs a 3MF, not {model}")
+    if "<component " in xml:
+        return
+    meshes = {}
+    for obj in re.findall(r"<object\b[^>]*>.*?</object>", xml, re.S):
+        v = re.findall(r'<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"', obj)
+        meshes[re.search(r'\bid="(\d+)"', obj).group(1)] = [tuple(map(float, t)) for t in v]
+
+    def matrix(item):
+        m = re.search(r'\btransform="([^"]*)"', item)
+        return list(map(float, m.group(1).split())) if m else [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+
+    xs, ys = [], []
+    items = re.findall(r"<item\b[^>]*>", xml)
+    for item in items:
+        t = matrix(item)
+        for x, y, z in meshes[re.search(r'\bobjectid="(\d+)"', item).group(1)]:
+            xs.append(x * t[0] + y * t[3] + z * t[6] + t[9])
+            ys.append(x * t[1] + y * t[4] + z * t[7] + t[10])
+    if not xs:
+        fail(f"arrange=0: no parts in {model}")
+    dx = (min(p[0] for p in pts) + max(p[0] for p in pts) - min(xs) - max(xs)) / 2
+    dy = (min(p[1] for p in pts) + max(p[1] for p in pts) - min(ys) - max(ys)) / 2
+
+    def moved(m):
+        t = matrix(m.group(0))
+        t[9], t[10] = t[9] + dx, t[10] + dy
+        bare = re.sub(r'\s*\btransform="[^"]*"', "", m.group(0))
+        return bare.replace("<item", '<item transform="' + " ".join(f"{v:.6g}" for v in t) + '"', 1)
+
+    parts["3D/3dmodel.model"] = re.sub(r"<item\b[^>]*>", moved, xml).encode()
+    staged = model.with_name(model.name + ".part")
+    with zipfile.ZipFile(staged, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in parts.items():
+            z.writestr(name, data)
+    os.replace(staged, model)
+
+
 def too_big(model, printer):
     """Objects that can't fit the bed even turned 90 degrees."""
     bed = bed_size(printer)
@@ -669,8 +730,26 @@ def repack(src, dst, carry, markers, single_filament):
 
 # ---------------------------------------------------------------- running Orca
 
+def keep_place(model, tmp, printer):
+    """A copy of an Orca-written 3MF that names the bed it was laid out on.
+    Without that, Orca takes it for a 200 mm bed and shifts every part by half
+    the difference, which can push a wide plate over the edge."""
+    with zipfile.ZipFile(model) as z:
+        names = z.namelist()
+    if MODEL_SETTINGS not in names or PROJECT_SETTINGS in names:
+        return model
+    placed = tmp / "placed.3mf"
+    shutil.copyfile(model, placed)
+    bed = {k: printer[k] for k in ("printable_area", "bed_exclude_area") if k in printer}
+    with zipfile.ZipFile(placed, "a", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(PROJECT_SETTINGS, json.dumps(bed))
+    return placed
+
+
 def run_orca(orca, tmp, flat, words, model):
     """Run the CLI in `tmp` (it drops a log in its cwd). The CompletedProcess."""
+    if words[:2] == NO_ARRANGE:
+        model = keep_place(model, tmp, flat["printer"])
     cmd = [orca, "--datadir", str(tmp / "data"), *write_presets(tmp, flat), *words,
            str(pathlib.Path(model).resolve())]
     return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=TIMEOUT_S)
@@ -721,8 +800,8 @@ def run_check():
         fail(f"{model}: no such file")
     words = read_orca_lines(args.scad) if args.scad else []
     declared = bool(words)
-    presets_named, overrides, notes, accept = parse_words(words + args.set,
-                                                          args.scad or "--set")
+    presets_named, overrides, notes, accept, may_arrange = parse_words(
+        words + args.set, args.scad or "--set")
     names = {k: presets_named.get(k, DEFAULTS[k]) for k in KINDS}
 
     say(f"orca_check: {model}")
@@ -743,7 +822,7 @@ def run_check():
         say("  slicer    SKIPPED: OrcaSlicer not found (set ORCA=/path/to/OrcaSlicer)")
         return 0
 
-    arrange = arrange_words(orca)
+    arrange = arrange_words(orca) if may_arrange else NO_ARRANGE
     index = index_presets()
     flat = {}
     for key, kind in KINDS.items():
@@ -764,6 +843,9 @@ def run_check():
     checked = {"curr_bed_type": BED_TYPE, **overrides}
     apply_overrides(flat, checked)
     check_pla_heat(flat, overrides)
+    if not may_arrange:
+        centre_on_bed(model, flat["printer"])
+        say("  layout    the model's own, centred on the bed (arrange=0)")
 
     with tempfile.TemporaryDirectory(prefix="orca_check_") as tmp:
         tmp = pathlib.Path(tmp)
