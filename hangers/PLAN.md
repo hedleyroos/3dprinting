@@ -1,6 +1,7 @@
 # Plan: wide shoulder pads for the existing plastic hangers
 
-Status: S1, S2, D, H1 and S3 done 2026-12-31. `hangers/pads.3mf` has the final size and is ready for H2, print and glue.
+Status: S1, S2, D, H1 and S3 done 2026-12-31. Changed on 2027-01-01 after the user's review: tighter slot, strut walls, rounder
+end. Next is the second fit test (below H1), then `hangers/pads.3mf` and H2.
 
 ## Context
 
@@ -17,7 +18,7 @@ All hanger models move into one new folder, `hangers/`. The only one so far is `
 | Arm width, front to back | 7.5-7.7 mm | user, measured |
 | Arm height, top to bottom | 9.6-9.8 mm | user, measured |
 | Arm section | round or oval | user |
-| Neck to strut | 180 mm | user, measured |
+| Neck corner to the middle of the strut, along the arm | about 161 mm, both arms | photo, scaled to the 205 mm below; the first reading was 180 mm |
 | Total width, tip to tip | 425 mm | user, measured |
 | Neck corner to outside of bent tip, along the arm | 205 mm, both arms | user, measured (H1) |
 | Arm slope | about 27° | photo |
@@ -40,9 +41,13 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
 | `roof` | 4 | material above the arm at the centre |
 | `crown_drop` | 6 | how far the curved top falls from centre to edge |
 | `edge_h` | 5 | height of the outer edge, rounded so that it leaves no line in the cloth |
-| `slot_clear` | 0.1 per side | slot width = 7.7 + 2 × 0.1 = 7.9; chosen by the user in H1 |
+| `slot_w` | 7.4 | slot width; the user found the 7.9 mm slot about 0.5 mm too wide |
+| `glue_w`, `glue_d` | 3, 0.4 | glue channel along the top of the slot, so that a tight slot does not wipe the glue off |
 | `skirt_t` | 3.2 | wall beside the slot at its mouth |
 | `skirt_bot` | h = -9 | bottom of the skirts, past the arm's widest point; the arm shows about 0.8 mm below them |
+| `strut_from`, `strut_to` | 152, 184 | the strut walls have full depth here, measured from the neck corner; 161 and 180 mm are both covered |
+| `strut_bot`, `strut_t` | h = -20, 3.2 | bottom and thickness of the strut walls |
+| `strut_slot` | 7.9 | space between the strut walls; this width fitted over the strut in H1 |
 | `arm_run` | 205 | neck corner to outside of tip, the user's tape reading |
 | `neck_gap` | 8 | the pad starts this far from the neck corner, to clear the hook's lower bend |
 | `tip_slack`, `cap` | 2, 3 | free space past the tip, then the closed end |
@@ -51,7 +56,8 @@ One part, used twice per hanger. It is symmetric front to back, so the same pad 
 - The slot is open at the bottom with a half-round top. The strut and the bent tip pass down between the
   skirts. With the oval arm in a parallel slot, this stops the pad from rolling.
 - The underside slopes straight from the outer edge to the skirt.
-- The outer end is rounded with a 5 mm radius.
+- The outer end has 14 mm corners seen from above (`corner_r`), and 5 mm rounded edges.
+- Strut walls: a deeper wall on each side of the slot holds the strut front and back, so that the pad sits square.
 - The bed end has a 0.4 mm chamfer, and the slot mouth a 0.8 mm lead-in.
 
 **Fixing.** Super glue only. The jacket's weight presses the pad onto the arm, so the glue only has to stop the pad from lifting.
@@ -59,7 +65,7 @@ The hangers may be polypropylene, which super glue barely sticks to, so H2 start
 
 **Printing.** PLA, standing on the neck end, about 202 mm tall, no supports.
 - The wings then bend within the layers, not across them. Lying flat, the crown or the slot would need supports.
-- The slot's closed end is a 7.9 mm bridge between two walls. It is the only flat down-facing area allowed.
+- The slot's closed end is a 7.4 mm bridge between two walls. It is the only flat down-facing area allowed.
 - Two repo rules were checked and add no part here. The skirts are short and thicken into the body, so they
   are not thin free walls and need no column. The arm supports the pad along its length and no layer lies along
   the slot walls, so no collar is needed.
@@ -74,16 +80,17 @@ The hangers may be polypropylene, which super glue barely sticks to, so H2 start
 
 | Plate | Time | Filament |
 |---|---|---|
-| `fit.3mf`, three slices | 33 min | 14.6 g |
-| `pads.3mf`, two pads for one hanger | 2 h 06 min | 65.7 g, so 33 g per pad |
+| `fit.3mf`, three slices | 45 min | 18.8 g |
+| `pads.3mf`, two pads for one hanger | 2 h 27 min | 70.3 g, so 35 g per pad |
 
 **Values of `part`:**
 - `plate`: `n_pads` pads (default 2), looped at the top level of the render section, at least 20 mm apart for the brims.
-- `fit`: three 25 mm slices with `slot_clear` 0.1, 0.2 and 0.35. Each has
+- `fit`: three 25 mm slices of the pad at the strut, with slots of 7.4, 7.55 and 7.7 mm. Each has
   1, 2 or 3 shallow grooves along the crown to tell them apart. Time and grams are in the table above.
 - `assembly`: both pads in colour on a phantom hanger with the 27° slope.
 - `clash`: the pad intersected with the largest phantom arm (7.7 × 9.8) and a 7.7 mm thick block below the
-  whole arm. The block is the arm's path as the pad drops on. It also stands for the strut and the bent tip
+  whole arm. Inside the slot, the arm and the block are only as wide as the slot, because it grips the arm on purpose. The block
+  is the arm's path as the pad drops on. It also stands for the strut and the bent tip
   wherever they really are. Must be empty.
 
 **Asserts:** pad height ≤ 250; plate plus brims within 270 × 270; the skirts reach at least 2 mm past the arm's widest point.
@@ -124,7 +131,7 @@ one before it. S1 and S2 are one subagent each, with `model: "opus"`.
 2. `clash` is empty. Delete the old output first, then expect `Current top level object is empty`.
 3. `make fit` and `make pads` pass `orca_check.py` with no warning. Record time and grams.
 4. Export `plate` and `fit` as binary STL to the session scratchpad and run `tools/overhang_scan.py` and
-   `tools/floating_scan.py`. Only the slot's end bridge and the bed chamfer may show.
+   `tools/floating_scan.py`. Only the slot's end bridge, the slope under the strut walls (48°) and the bed chamfer may show.
 5. If a pad is over 45 g, stop adding features and report it.
 6. S1 and S2 only: `make suit_hanger OUTDIR=<scratchpad>` gives the same result as in the root before the move. If it
    already failed the slicer check there, report that and do not fix it.
@@ -154,6 +161,11 @@ After printing, cut away the brim, **also the thin film inside the slot**. If it
   plus the neck come to about the measured 425 mm, which the longer photo estimates did not.
 - The slice does not get tight anywhere on the arm.
 - Not answered: check 3 at 8 mm from the neck corner. The dry fit in H2 shows it. Check 2 fell away with the pins.
+
+**Second fit test, before the pads** (2027-01-01): the slot is now 7.4 mm, and the arm measured 7.5-7.7 mm.
+Print `fit.3mf`. 1 groove is 7.4 mm, 2 grooves 7.55 mm, 3 grooves 7.7 mm. Cut the brim out of the slot.
+1. Which is the tightest slice that you can push fully down by hand, anywhere along the arm? Set `slot_w` to it.
+2. Over the strut: do the walls go down on both sides of it, and does the slice sit fully down?
 
 **H2, fitting:**
 1. Glue test: glue a scrap of PLA to the hanger's bottom bar and try to break it off the next day. If it comes off easily, do not
@@ -198,7 +210,13 @@ After printing, cut away the brim, **also the thin film inside the slot**. If it
   take `shoulder_pad.scad` from commit 944e59a.
 - **The 3MF files keep the model's own 20 mm spacing** (2026-12-31): the user asked for it. `orca_check.py` has a new setting for the
   `ORCA:` line, `arrange=0`: it keeps the model's layout and centres it on the bed. Models without it are arranged as before.
-  Up to 8 pads (four hangers) fit on one plate. Undo: take `arrange=0` off the `ORCA:` line.
+  Undo: take `arrange=0` off the `ORCA:` line.
+- **Slot 7.4 mm, with a glue channel** (2027-01-01): the user found 7.9 mm about 0.5 mm too wide, and asked if the glue has space. The
+  arm measured 7.5-7.7 mm, so the second fit test decides. Undo: `slot_w = 7.9`, `glue_d = 0`.
+- **Strut walls** (2027-01-01): the user's request. They hold the strut front and back. They do not stop the pad from sliding along the
+  arm: the closed end does that at the tip. Undo: take `strut_walls()` out of `pad()`.
+- **Outer corners 14 mm instead of 5** (2027-01-01): the user asked for rounder outer points. Undo: `corner_r = 5`.
+- **At most 7 pads on a plate** (2027-01-01): the strut walls make the row a little longer, so that is three hangers.
 
 ## Prompt for the build session
 
