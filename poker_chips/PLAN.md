@@ -1,11 +1,8 @@
 # Plan: a tray for 100 poker chips
 
-Status: **Built and checked**, then changed at the user's word (2026-12-14, see "Build log"): a low
-divider 2 mm long and 5 mm high at the base of each channel replaces the block, and the tray's length
-along the channels is fixed at **75.85 mm**. Every gate is green. Orca: tray **2 h 28 min, 90.9 g**; fit
-test **38 min, 22.0 g**. Next: the user pushes `develop` (user coder on boo has
-no GitHub key, so the build's commits are local), then step H (the user prints `fit.3mf`). Repo ground rules:
-`../.github/copilot_instructions.md`.
+Status (2027-01-02): **the fit test and the box gauge are printed, and both fit.** The tray stands in a tackle box, so it is
+228 mm wide with an 11 mm bevel on two bottom edges (see "Build log"). Every gate is green. Orca: tray
+**2 h 25 min, 87.3 g**; box gauge **16 min, 7.4 g**. Next: the user prints `tray.3mf`. Repo ground rules: `../.github/copilot_instructions.md`.
 
 ## Context
 
@@ -29,6 +26,7 @@ The user wants trays to hold poker chips. Their words (2026-12-14):
 | Chip size | **40 mm diameter, 3.3 mm thick**; the thickness measured with calipers by the user (2026-12-14) |
 | Centre notch | **Finger gap**: a 15 mm long notch in the middle of each channel, so a fingertip fits between the two groups. Changed by the user after the build (2026-12-14): a **low notch at the base** whose top follows the channel's curve, not the tall flat-topped block. Then **2 mm long**, so the tray is 75.85 mm long; a finger no longer fits, which the user accepted |
 | Tray length | **75.85 mm** outer, along the channels (the user, 2026-12-14): option A, end walls 2.4, divider 2, the rest as slack |
+| Tackle box | The tray stands **across the box's depth**, front latch to rear hinge, **230 mm** inside (the user, 2027-01-02). The slope between the floor and the front and rear walls looks like 10 x 10 mm; the tray gets **11 x 11** and is **228** wide (the user, same day). The printed gauge fits, which confirms both. Only those two edges get a bevel: the same slope at the box's short walls is ignored, to keep the design simple. What is left of the box's length gets another use later |
 | Filament | **PLA** (`SUNLU PLA+ 2.0 @Q2 0.4`, the repo default): the tray carries no real load |
 | Scope | **One bare tray first.** Extras come after it is printed and tried |
 
@@ -40,8 +38,11 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
 - **Channel (half-pipe):** a half-cylinder along Y, radius `R = chip_d/2 + chip_clear` = 20 + 0.75 =
   **20.75**. Its axis lies in the tray's top surface, so a chip's widest point is 0.75 mm below the surface
   and its upper half (19.25 mm) stands clear above it for the fingers.
-- **Ridges:** `ridge_w` = 4 at the top surface between channels. Pitch = 2R + ridge_w = **45.5**, so chips
-  in neighbouring channels are **5.5 mm apart** (assert ≥ 3).
+- **Ridges:** `ridge_w` = **3.125** at the top surface between channels: what the box's depth leaves, (230 − 2 × 1 −
+  2 × 4 − 5 × 41.5) / 4. Pitch = 2R + ridge_w = **44.625**, so chips in neighbouring channels are **4.625 mm
+  apart** (assert ≥ 3).
+- **Box fit:** `box_depth` = 230, `box_clear` = 1 at each end, `bevel` = 11 (45°) along the two bottom edges at the
+  box's front and rear walls. 5.34 mm of plastic stays between a bevel and its channel (assert ≥ 2).
 - **Group pocket:** `chips_per_group × chip_t + group_slack` = 10 × 3.3 + 1.525 = **34.525** long. The
   outer length `tray_l` = 75.85 is fixed, and `group_slack` is what it leaves: (75.85 − 2 × 2.4 − 2) / 2 −
   33 = **1.525** (assert ≥ 1), so the chips still come out easily.
@@ -53,20 +54,22 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
 - **Walls:** `side_w` = 4 at the outer sides, `end_w` = 2.4 at the ends (assert ≥ 2), flush with the top surface.
   `floor_t` = 2.4 under the channel bottoms.
 - **Edges:** a 1 mm 45° chamfer along the channel lips (`lip`), for the hand and for chips going in. Outer vertical corners rounded, `corner_r` = 2.4 (no more than the end walls).
-- **Size:** W = 5 × 41.5 + 4 × 4 + 2 × 4 = **231.5**, L = 2 × 2.4 + 2 × 34.525 + 2 = **75.85**, H = 2.4 + 20.75 =
+- **Size:** W = 5 × 41.5 + 4 × 3.125 + 2 × 4 = **228**, L = 2 × 2.4 + 2 × 34.525 + 2 = **75.85**, H = 2.4 + 20.75 =
   **23.15**. Assert W, L ≤ 270 and H ≤ 256 (the Q2's limits).
-- **Estimate (Orca, 2026-12-14, 75.85 long; PLA, `0.20mm Standard @Qidi Q2`):** tray **2 h 28 min,
-  90.9 g**; fit test **38 min, 22.0 g**. (93 long with the block: 3 h 04 min, 113.6 g and 46 min, 27.4 g.)
+- **Estimate (Orca, 2027-01-02; PLA, `0.20mm Standard @Qidi Q2`):** tray **2 h 25 min, 87.3 g**; box gauge
+  **16 min, 7.4 g**. (Before the box fit: tray 2 h 28 min, 90.9 g; fit test 38 min, 22.0 g. 93 long with the block: 3 h 04 min, 113.6 g and 46 min, 27.4 g.)
 
-**Why it prints without supports:** every face of the channels and the notches faces up, and every
-other face is vertical. Nothing faces down except the bed face. No wall has a free end: the ridges meet the
+**Why it prints without supports:** every face of the channels and the notches faces up. Only the
+two bevels face down, at 45°. No wall has a free end: the ridges meet the
 end walls, so the rule "Columns at free wall ends" asks for nothing.
 
-**Parts** (`part = "tray"; // tray | fit | assembly | clash`):
+**Parts** (`part = "tray"; // tray | fit | gauge | assembly | clash`):
 
 - `tray`: the tray in print orientation (the default, and what `make` exports).
 - `fit`: one channel of the tray, full length, `side_w` walls both sides (about 49.5 × 93 mm). It tests the
   channel radius, both group pockets with 20 real chips, and the finger gap. Same module, with 1 channel.
+- `gauge`: a 4 mm slice of the tray at its dividers, lying flat, 228 × 23.15 mm. It tests the width and both
+  bevels in the box.
 - `assembly`: the tray with 100 phantom chips in colour, for looking at.
 - `clash`: `intersection()` of the tray with the 100 phantom chips. It must be empty. The phantom chips sit
   on the channel axis (0.75 mm clear all round) and are spaced evenly in each pocket.
@@ -176,6 +179,19 @@ group), `end_w` 4 → 2.4, `gap_l` 15 → 2, `corner_r` 4 → 2.4. New asserts: 
 no down-facing area, 0 floating places, Orca no warnings; tray 2 h 28 min, 90.9 g, fit test 38 min,
 22.0 g. Undo: make `group_slack` a parameter of 2 again and set `end_w` = 4, `gap_l` = 15, `corner_r` = 4
 (the tray is then 93 long).
+
+Tackle box fit (2027-01-02, hands-on): the user printed the fit test, and it works. The tray must stand across a
+tackle box 230 deep, with sloped corners of about 10 × 10 between its floor and its front and rear walls. New
+parameters `box_depth`, `box_clear` and `bevel`; `ridge_w` is now derived (4 → 3.375), so the tray is 229 wide
+(231.5 before). New part `gauge` and `make gauge`. Gates re-run, all green: renders clean, `clash` empty, no
+overhang below 45°, 0 floating places, Orca no warnings; tray 2 h 26 min, 88.0 g, gauge 16 min, 7.5 g. If the gauge
+does not fit, change `box_depth` or `bevel` and print it again. For user hedley the two scans need numpy: `uv run
+--no-project --with numpy python ../tools/overhang_scan.py <stl>`.
+
+Gauge 1 mm shorter, bevel 11 (2027-01-02, hands-on, at the user's word): `box_clear` 0.5 → 1 and `bevel` 10 → 11.
+The gauge is a slice of the tray, so the tray changes with it: 228 wide, `ridge_w` 3.125. Gates re-run, all green;
+tray 2 h 25 min, 87.3 g, gauge 16 min, 7.4 g. Undo: set the two values back. The user
+printed this gauge and it fits the box.
 
 ## Calls made
 

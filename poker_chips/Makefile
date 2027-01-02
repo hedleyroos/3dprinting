@@ -3,6 +3,7 @@
 #
 #   make                    # the tray -> tray.3mf
 #   make fit                # one-channel fit test -> fit.3mf (print first)
+#   make gauge              # slice that tests the fit in the box -> gauge.3mf
 #   make renders            # assembly, tray and fit PNGs -> renders/
 #   make clean              # delete the exported 3MFs
 #
@@ -30,20 +31,22 @@ SCAD     := poker_chip_tray.scad
 OUTDIR   ?= .
 RENDERS  := renders
 
-PARTS    := tray fit
-VIEWS    := assembly tray fit
+PARTS    := tray fit gauge
+VIEWS    := assembly tray fit gauge
 PNGS     := $(addprefix $(RENDERS)/,$(addsuffix .png,$(VIEWS)))
 
 # Object name per part, as it shows on the plate (no `&`: it goes
 # into the 3MF's XML unescaped).
 NAME_tray := poker chip tray
 NAME_fit  := poker chip fit test
+NAME_gauge := poker chip tray box gauge
 
 # Camera per render: eye x,y,z,centre x,y,z. The assembly is a preview
 # (colours); the tray and the fit test are full renders.
 CAM_assembly := 200,-330,400,0,0,10
 CAM_tray     := 200,-330,400,0,0,0
 CAM_fit      := 130,-170,170,0,0,8
+CAM_gauge    := 0,-200,420,0,0,0
 
 .PHONY: all renders clean FORCE $(PARTS)
 .DELETE_ON_ERROR:
@@ -69,7 +72,7 @@ renders: $(PNGS)
 # argument, so it must come before -o, never right before $(SCAD).
 $(RENDERS)/%.png: $(SCAD) FORCE
 	@mkdir -p $(@D)
-	$(OPENSCAD) $(if $(filter tray fit,$*),--render) -o $@ -D 'part="$*"' \
+	$(OPENSCAD) $(if $(filter $(PARTS),$*),--render) -o $@ -D 'part="$*"' \
 	    --imgsize=1600,1200 --colorscheme=Tomorrow --camera=$(CAM_$*) $(SCAD)
 
 clean:

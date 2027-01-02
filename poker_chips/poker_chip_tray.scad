@@ -11,6 +11,13 @@
 //   can be taken out without counting. The tray's outer length
 //   along the channels is fixed (tray_l); the slack in each group's
 //   pocket is what is left over.
+//   The tray stands across the depth of a tackle box, from the front
+//   latch to the rear hinge. Its width follows from that depth
+//   (box_depth), and the ridges take what is left over. Its two bottom
+//   edges at the box's front and rear walls carry a 45° BEVEL, to
+//   clear the sloped corner between the box's floor and those walls.
+//   The box's short walls have the same slope; the tray ignores it and
+//   must stand clear of them.
 //   * Channel: a half-cylinder of radius R = chip_d/2 + chip_clear,
 //     its axis in the tray's top surface. A chip's widest point sits
 //     chip_clear below the surface; its upper half stands clear above
@@ -28,9 +35,8 @@
 //
 // PRINTING
 //   Printed as used: flat bottom on the bed, channels open upwards.
-//   Every face of the channels and pockets faces up and every other
-//   face is vertical, so nothing faces down but the bed face: no
-//   supports. No wall ends free (the ridges meet the end walls), so
+//   Every face of the channels and pockets faces up. Only the two
+//   bevels face down, at 45°, so no supports. No wall ends free (the ridges meet the end walls), so
 //   no end columns are needed. PLA: the tray
 //   carries no real load.
 // ORCA: printer="Qidi Q2 0.4 nozzle @Q2 0.4" process="0.20mm Standard @Qidi Q2"
@@ -41,6 +47,9 @@
 //   fit      — one channel, full length, side walls both sides:
 //              tests the radius, both pockets and the divider
 //              with 20 real chips (`make fit`)
+//   gauge    — a thin slice of the tray at its dividers, lying flat:
+//              tests the tray's width and both bevels in the box
+//              (`make gauge`)
 //   assembly — the tray with 100 phantom chips in colour
 //   clash    — intersection of the tray and the 100 phantom chips;
 //              must be empty
@@ -51,7 +60,7 @@
 // ============================================================
 
 /* [Part] */
-part = "tray";  // [tray, fit, assembly, clash]
+part = "tray";  // [tray, fit, gauge, assembly, clash]
 
 /* [Chips] */
 // Chip diameter (nominal; the fit test checks it)
@@ -63,13 +72,19 @@ chip_clear = 0.75;
 // Chips per group (one group each side of the divider)
 chips_per_group = 10;
 
+/* [Box] */
+// Inside depth of the tackle box, front latch to rear hinge (measured by the user)
+box_depth = 230;
+// Clearance between the tray and the box wall, front and rear
+box_clear = 1;
+// 45° bevel on the tray's bottom edges at the front and rear walls (height = width)
+bevel = 11;
+
 /* [Tray] */
 // Outer length along the channels (required; the group slack follows from it)
 tray_l = 75.85;
 // Channels across the tray
 n_channels = 5;
-// Ridge width at the top surface, between channels
-ridge_w = 4;
 // Outer side walls, at the top surface
 side_w = 4;
 // End walls
@@ -91,6 +106,10 @@ lip = 1;
 // Radius of the outer vertical corners
 corner_r = 2.4;
 
+/* [Gauge] */
+// Thickness of the gauge slice
+gauge_t = 4;
+
 /* [Quality] */
 $fa = 1;   // Minimum angle — 1° gives max 360 facets per full circle
 $fs = 0.4; // Minimum facet edge length (mm) — matched to a 0.4 mm nozzle
@@ -102,6 +121,8 @@ eps = 0.01;
 // Derived values
 // ------------------------------------------------------------
 R       = chip_d / 2 + chip_clear;               // channel radius
+// Ridge width at the top surface: what the box's depth leaves between the channels.
+ridge_w = (box_depth - 2 * box_clear - 2 * side_w - n_channels * 2 * R) / (n_channels - 1);
 pitch   = 2 * R + ridge_w;                       // channel spacing
 chip_gap = pitch - chip_d;                       // chip to chip, across a ridge
 // Slack per group: what tray_l leaves after the walls, the divider and the chips.
@@ -117,6 +138,9 @@ notch_b = -R + notch_h;                          // notch top at the channel bot
 notch_m = -R * cos(notch_ang);                   // height where it meets the wall
 notch_c = (notch_b * notch_b - R * R) / (2 * (notch_b - notch_m));
 notch_r = notch_c - notch_b;                     // radius of the top arc
+
+// Plastic left between a bevel and the channel beside it.
+bevel_wall = (side_w + R + H - bevel) / sqrt(2) - R;
 
 // Tray width (X) for n channels.
 function tray_w(n) = n * 2 * R + (n - 1) * ridge_w + 2 * side_w;
@@ -137,6 +161,8 @@ Wf = tray_w(1);
 // Qidi Q2: 270 x 270 mm bed, 256 mm high.
 assert(W <= 270 && L <= 270, str("tray ", W, " x ", L, " is larger than the 270 x 270 bed"));
 assert(H <= 256, str("tray is ", H, " high, over the Q2's 256"));
+assert(abs(W - (box_depth - 2 * box_clear)) < 0.001, str("tray ", W, " wide does not suit the box"));
+assert(bevel_wall >= 2, str("only ", bevel_wall, " of plastic between the bevel and the channel"));
 assert(chip_gap >= 3, str("chips in neighbouring channels only ", chip_gap, " apart"));
 assert(notch_h >= 1.5, str("notch only ", notch_h, " high; chips would slide over it"));
 assert(notch_ang > 0 && notch_ang < 90, "notch must meet the channel wall below the lip");
@@ -154,16 +180,27 @@ assert(floor_t >= 1.2, "floor too thin");
 
 echo(str("poker chip tray: ", W, " x ", L, " x ", H, " mm; fit test ", Wf, " x ", L,
          "; channel R ", R, ", pitch ", pitch, ", chips ", chip_gap, " apart, pocket ", pocket_l,
-         " (slack ", group_slack, "), divider ", gap_l, " x ", notch_h, " high"));
+         " (slack ", group_slack, "), divider ", gap_l, " x ", notch_h, " high; ridge ", ridge_w,
+         ", bevel ", bevel, " (", bevel_wall, " of plastic behind it)"));
 
 // ------------------------------------------------------------
 // Modules
 // ------------------------------------------------------------
 
-// Outer block: rounded vertical corners, flat top at H.
+// Outer block: rounded vertical corners, flat top at H, and the 45°
+// bevel along both bottom edges that run in Y.
 module body(w) {
-    linear_extrude(H)
-        offset(r = corner_r) square([w - 2 * corner_r, L - 2 * corner_r], center = true);
+    b = w / 2 - bevel;  // half-width of the flat bottom
+    intersection() {
+        linear_extrude(H)
+            offset(r = corner_r) square([w - 2 * corner_r, L - 2 * corner_r], center = true);
+        // XZ outline, 1 mm larger than the block everywhere but at the bevels.
+        rotate([90, 0, 0]) linear_extrude(L + 2, center = true)
+            polygon([
+                [-(b + bevel + 1), bevel + 1], [-(b - 1), -1], [b - 1, -1], [b + bevel + 1, bevel + 1],
+                [b + bevel + 1, H + 1], [-(b + bevel + 1), H + 1],
+            ]);
+    }
 }
 
 // XZ profile of the divider (a notch), with the channel axis at the
@@ -213,6 +250,14 @@ module tray(n) {
     }
 }
 
+// The gauge: the tray's cross-section at the dividers (its stiffest
+// section), gauge_t thick, lying flat on the bed.
+module gauge() {
+    linear_extrude(gauge_t)
+        translate([0, -H / 2])
+            projection(cut = true) rotate([-90, 0, 0]) tray(n_channels);
+}
+
 // One phantom chip, centred on the channel axis.
 module chip() {
     translate([0, -chip_t / 2, 0]) rotate([-90, 0, 0]) cylinder(d = chip_d, h = chip_t);
@@ -235,6 +280,8 @@ if (part == "tray") {
     tray(n_channels);
 } else if (part == "fit") {
     tray(1);
+} else if (part == "gauge") {
+    gauge();
 } else if (part == "assembly") {
     color("burlywood") tray(n_channels);
     chips(n_channels);
