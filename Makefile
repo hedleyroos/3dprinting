@@ -81,6 +81,7 @@ OUTDIR   ?= .
 # ------------------------------------------------------------
 PART_avo_seed_rings           := plate
 PART_beam_corner_jig          := jig
+PART_butt_hinge_3.8           := exploded
 PART_champagne_bottle_tray    := cushion
 PART_drawer_divider           := exploded
 PART_epoxy_spike_stand        := printplate
