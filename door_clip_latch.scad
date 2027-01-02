@@ -32,11 +32,13 @@
 // firmer latch change grip, 0.5 to 0.9. When shut, the arms are not
 // bent, so they don't lose their spring over time.
 //
-// SCREWS: 5 x 30 mm chipboard screws, 90 degree countersunk head,
-// 9.72 mm measured. All the wood is 15.2 mm thick, so both bases are
-// 18 mm under the screw heads: the screws go 12.4 mm into the wood
-// and stop 2.8 mm short of the other side. With 16 mm screws,
-// plate_t = 6 makes the latch 12 mm less deep.
+// SCREWS: countersunk chipboard screws, 90 degree heads. All the
+// wood is 15.2 mm thick.
+//   - Clip: 5 x 30 mm, head 9.72 mm. Its base is 18 mm thick, so
+//     they go 12.4 mm into the top. Drill 3 mm pilot holes.
+//   - Striker: 4 x 16 mm, head 7.75 mm. They go 10 mm into the door.
+//     Drill 2 mm pilot holes. Its holes are too small for the
+//     5 x 30 mm screws, which would come out of the front.
 //
 // FITTING: snap the parts together. Screw the striker to the door
 // with its top edge striker_drop (6 mm) below the top of the
@@ -57,10 +59,12 @@ part = "exploded";   // [exploded, both, clip, striker]
 /* [Base] */
 base_l       = 40;    // Length of both bases, along the door's width
 screw_x      = 13.5;  // Screw holes, from the centre
-screw_d      = 5.5;   // Hole for a 5 mm screw
-screw_head_d = 10.5;  // Countersunk head, 90 degrees
+screw_d      = 5.5;   // Clip: hole for a 5 mm screw
+screw_head_d = 10.5;  // Clip: countersunk head, 90 degrees
+str_screw_d  = 4.5;   // Striker: hole for a 4 mm screw
+str_head_d   = 8.25;  // Striker: countersunk head, 90 degrees
 tab_depth    = 13;    // Clip base, front to back
-plate_t      = 18;    // Striker base thickness
+plate_t      = 6;     // Striker base thickness
 
 /* [Clip] */
 ring_d       = 26;    // C-ring, to the middle of the arm
@@ -117,7 +121,8 @@ nose_y    = head_y - (head_x - nose_x) / tan(lead_angle);
 
 plate_y   = bead_y + bead_r + plate_gap;   // Plate face; the back of the door is at plate_y + plate_t
 
-csk       = (screw_head_d - screw_d) / 2;  // Countersink depth
+csk       = (screw_head_d - screw_d) / 2;    // Countersink depth, clip
+str_csk   = (str_head_d - str_screw_d) / 2;  // Countersink depth, striker
 
 exploded_y = plate_y + plate_t - nose_y + HEAD_R + GAP + bead_y + bead_r - tab_back;
 
@@ -131,10 +136,10 @@ assert(base_l <= BED && exploded_y <= BED && max(clip_h, clip_base_h, striker_h)
 assert(part == "exploded" || part == "both" || part == "clip" || part == "striker", str("Unknown part: ", part));
 assert(mouth_w > neck_w + 2, "The neck needs at least 1 mm each side in the mouth.");
 assert(head_w / 2 + 1 < ring_in && nose_y - HEAD_R - 1 > -ring_in, "The head doesn't fit inside the ring.");
-assert(screw_x + screw_head_d / 2 <= base_l / 2 && screw_head_d < min(tab_depth, striker_h),
+assert(screw_x + screw_head_d / 2 <= base_l / 2 && screw_head_d < tab_depth && str_head_d < striker_h,
        "The screw heads don't fit on the base.");
 assert(norm([screw_x, tab_mid]) - screw_head_d / 2 > ring_out + 1, "The screw heads are too close to the ring.");
-assert(csk <= min(clip_base_h, plate_t) - 2, "Less than 2 mm left under the screw heads.");
+assert(csk <= clip_base_h - 2 && str_csk <= plate_t - 2, "Less than 2 mm left under the screw heads.");
 
 // ============================================================
 // MODULES
@@ -202,10 +207,10 @@ module striker() {
         }
         // Screws go in from the head side, into the door.
         for (s = [-1, 1]) translate([s * screw_x, plate_y, striker_h / 2]) rotate([90, 0, 0]) {
-            translate([0, 0, -plate_t - EPS]) linear_extrude(plate_t + 2 * EPS) teardrop_2d(screw_d / 2);
+            translate([0, 0, -plate_t - EPS]) linear_extrude(plate_t + 2 * EPS) teardrop_2d(str_screw_d / 2);
             hull() {
-                translate([0, 0, -csk]) linear_extrude(EPS) teardrop_2d(screw_d / 2);
-                linear_extrude(EPS) teardrop_2d(screw_head_d / 2);
+                translate([0, 0, -str_csk]) linear_extrude(EPS) teardrop_2d(str_screw_d / 2);
+                linear_extrude(EPS) teardrop_2d(str_head_d / 2);
             }
         }
     }

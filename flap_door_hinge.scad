@@ -8,9 +8,7 @@
 //     is too narrow for a screw head next to a knuckle, so the
 //     screws are beyond the ends of the knuckle row;
 //   - the CABINET leaf screws up into the underside of the bottom
-//     board. Its screws go through thick pads, so that 30 mm screws
-//     stay inside the 15.2 mm board. The pads are far enough back
-//     for the door leaf to swing past them.
+//     board, with short screws that stay inside it.
 //
 // Three parts: cabinet leaf (3 knuckles), door leaf (2) and a pin.
 //
@@ -23,14 +21,17 @@
 //
 // All units: millimeters.
 //
-// SPACE: the pads hang pad_h (18 mm) below the cabinet and reach
-// 33 mm back from the door. Keep clear of the legs. The hinge turns
-// from 0 (shut) to 180 degrees and has no stop: the door comes to
-// rest on the floor, or needs a chain or a stay.
+// SPACE: the hinge hangs 10 mm below the cabinet and reaches 30 mm
+// back from the door. Keep clear of the legs. It turns from 0 (shut)
+// to 180 degrees and has no stop: the door comes to rest on the
+// floor, or needs a chain or a stay.
 //
-// SCREWS: 5 x 30 mm chipboard screws, 90 degree countersunk head,
-// 9.72 mm measured. They go 25 mm into the door's edge, and 12.4 mm
-// into the bottom board. Drill 3 mm pilot holes, or the edge can split.
+// SCREWS: countersunk chipboard screws, 90 degree heads.
+//   - Door leaf: 5 x 30 mm, head 9.72 mm. They go 25 mm into the
+//     door's edge. Drill 3 mm pilot holes, or the edge can split.
+//   - Cabinet leaf: 4 x 16 mm, head 7.75 mm. They go 11 mm into the
+//     15.2 mm board. Drill 2 mm pilot holes. Its holes are too small
+//     for the 5 x 30 mm screws, which would come through the board.
 //
 // ASSEMBLY: push the pin through the knuckles along the groove, and
 // glue it in the two OUTER knuckles only.
@@ -69,11 +70,13 @@ knuckle_gap  = 0.4;   // Between knuckles, and around them
 screw_x1     = 31;    // Door: inner screws, from the centre
 screw_x2     = 49;    // Door: outer screws, from the centre
 screw_y      = 7.9;   // Door: from the joint; the middle of the edge is 7.6
-pad_x        = 30;    // Cabinet: outer pads, from the centre; the third is in the middle
-pad_w        = 16;    // Cabinet: pad size, both ways
-pad_h        = 18;    // Cabinet: pad height, with the screw head on top
-screw_d      = 5.5;   // Hole for a 5 mm screw
-screw_head_d = 10.5;  // Countersunk head, 90 degrees
+cab_leaf_w   = 30;    // Cabinet: from the joint to the back edge of the leaf
+cab_screw_x  = 30;    // Cabinet: outer screws, from the centre; the third is in the middle
+cab_screw_y  = 13;    // Cabinet: from the joint
+screw_d      = 5.5;   // Door: hole for a 5 mm screw
+screw_head_d = 10.5;  // Door: countersunk head, 90 degrees
+cab_screw_d  = 4.5;   // Cabinet: hole for a 4 mm screw
+cab_head_d   = 8.25;  // Cabinet: countersunk head, 90 degrees
 
 /* [Quality] */
 $fa = 1;     // Minimum angle per facet
@@ -92,22 +95,19 @@ CHAMFER = 0.6;   // On the ends of the pin
 knuckle_r = knuckle_d / 2;
 pitch     = (knuckle_l + knuckle_gap) / knuckle_n;
 each_l    = pitch - knuckle_gap;
-csk       = (screw_head_d - screw_d) / 2;
 groove_r  = bore_d / 2 + 0.2;
 pin_l     = knuckle_l - knuckle_gap;
 pin_flat  = pin_d / 2 * cos(45);                    // Axis to flat: every overhang is 45 degrees or steeper
 shift     = knuckle_r + GAP + pin_d / 2;            // The pin lies between the leaves
 door_w    = wood_t - edge_gap;                      // Door leaf, from the joint to its outer edge
-pad_y     = norm([door_w, leaf_t]) + 1;             // Just outside the circle that the door leaf sweeps
-cab_w     = pad_y + pad_w;                          // Cabinet leaf, from the joint to its back edge
-plate_y   = 2 * shift + door_w + cab_w;
+plate_y   = 2 * shift + door_w + cab_leaf_w;
 
 function knuckle_x(i) = -knuckle_l / 2 + i * pitch; // Start of knuckle i; even ones are on the cabinet leaf
 
 // ============================================================
 // CHECKS
 // ============================================================
-assert(door_leaf_l <= BED && plate_y <= BED && pad_h <= MAX_Z, "Too big for the Qidi Q2.");
+assert(door_leaf_l <= BED && plate_y <= BED && leaf_t + knuckle_r <= MAX_Z, "Too big for the Qidi Q2.");
 assert(part == "exploded" || part == "both" || part == "cabinet_leaf" || part == "door_leaf" || part == "pin",
        str("Unknown part: ", part));
 assert(knuckle_n % 2 == 1, "knuckle_n must be odd.");
@@ -115,8 +115,9 @@ assert(knuckle_r <= leaf_t, "The knuckles would reach into the wood.");
 assert(screw_x1 - screw_head_d / 2 > knuckle_l / 2 + 1, "The inner screws are too close to the knuckles.");
 assert(screw_x2 + screw_head_d / 2 + 1 < door_leaf_l / 2 && screw_x2 - screw_x1 > screw_head_d + 2, "The screws don't fit.");
 assert(screw_y + screw_head_d / 2 + 1 < wood_t - edge_gap, "The screw heads are too close to the outer face.");
-assert(pad_x + pad_w / 2 <= cab_leaf_l / 2 && pad_w >= screw_head_d + 3, "The pads don't fit.");
-assert(csk <= leaf_t - 2, "Less than 2 mm left under the screw heads.");
+assert(cab_screw_x + cab_head_d / 2 + 1 < cab_leaf_l / 2 && cab_screw_y - cab_head_d / 2 > knuckle_r + knuckle_gap + 1
+       && cab_screw_y + cab_head_d / 2 + 1 < cab_leaf_w, "The cabinet screws don't fit.");
+assert(max(screw_head_d - screw_d, cab_head_d - cab_screw_d) / 2 <= leaf_t - 2, "Less than 2 mm left under the screw heads.");
 
 // ============================================================
 // MODULES
@@ -148,27 +149,24 @@ module leaf_body(l, w, own) {
     }
 }
 
-// Screw hole with the head at height h.
-module screw_hole(h) {
-    translate([0, 0, -EPS]) cylinder(d = screw_d, h = h + 2 * EPS);
-    translate([0, 0, h - csk]) cylinder(d1 = screw_d, d2 = screw_head_d, h = csk + EPS);
+// Countersunk hole through a leaf, d wide for a head head_d wide.
+module screw_hole(d, head_d) {
+    csk = (head_d - d) / 2;
+    translate([0, 0, -EPS]) cylinder(d = d, h = leaf_t + 2 * EPS);
+    translate([0, 0, leaf_t - csk]) cylinder(d1 = d, d2 = head_d, h = csk + EPS);
 }
 
 module door_leaf() {
     difference() {
         leaf_body(door_leaf_l, door_w, 1);
-        for (x = [-screw_x2, -screw_x1, screw_x1, screw_x2]) translate([x, screw_y, 0]) screw_hole(leaf_t);
+        for (x = [-screw_x2, -screw_x1, screw_x1, screw_x2]) translate([x, screw_y, 0]) screw_hole(screw_d, screw_head_d);
     }
 }
 
 module cabinet_leaf() {
     mirror([0, 1, 0]) difference() {
-        union() {
-            leaf_body(cab_leaf_l, cab_w, 0);
-            for (x = [-pad_x, 0, pad_x]) translate([x, pad_y + pad_w / 2, 0]) linear_extrude(pad_h, convexity = 6)
-                offset(r = 2) square(pad_w - 4, center = true);
-        }
-        for (x = [-pad_x, 0, pad_x]) translate([x, pad_y + pad_w / 2, 0]) screw_hole(pad_h);
+        leaf_body(cab_leaf_l, cab_leaf_w, 0);
+        for (x = [-cab_screw_x, 0, cab_screw_x]) translate([x, cab_screw_y, 0]) screw_hole(cab_screw_d, cab_head_d);
     }
 }
 
@@ -186,7 +184,7 @@ module pin() {
 // ============================================================
 // RENDER
 // ============================================================
-mid = (cab_w - door_w) / 2;   // Centres the plate on the bed
+mid = (cab_leaf_w - door_w) / 2;   // Centres the plate on the bed
 
 if (part == "exploded") {
     translate([0, mid - shift, 0]) cabinet_leaf();

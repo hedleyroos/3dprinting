@@ -5,6 +5,7 @@
 #   make                     # export every model
 #   make list                # show the part each model exports as
 #   make clean               # delete the exported 3MFs
+#   make flap_door_set       # two hinges and the latch on one plate
 #
 # Name a model on its own — `make drawer_divider` — or name the file,
 # `make drawer_divider.3mf`. Either way the export ALWAYS re-runs: the
@@ -73,6 +74,7 @@
 OPENSCAD ?= openscad
 EXPORT   := ./make_separate_3mf.py
 SLICE    := ./orca_check.py
+PLATE    := ./make_plate_3mf.py
 CHECK    ?= 1
 OUTDIR   ?= .
 
@@ -118,7 +120,7 @@ TARGETS := $(addprefix $(OUTDIR)/,$(addsuffix .3mf,$(MODELS)))
 # The part for model $(1), empty when the table has no entry.
 part = $(PART_$(1))
 
-.PHONY: all list clean FORCE $(MODELS)
+.PHONY: all list clean FORCE flap_door_set $(MODELS)
 .DELETE_ON_ERROR:   # a failed export or slicer check must not leave a 3MF behind
 
 all: $(TARGETS)
@@ -135,6 +137,22 @@ FORCE:
 $(OUTDIR)/%.3mf: %.scad $(EXPORT) $(SLICE) FORCE | $(OUTDIR)
 	$(EXPORT) $< $@ --openscad $(OPENSCAD) $(if $(call part,$*),-D part=$(call part,$*))
 	$(if $(filter 1,$(CHECK)),$(SLICE) $@ --scad $<)
+
+# Everything for one flap door on a single plate: two hinges and a latch. Not part
+# of `make all`. Both models must keep the same `// ORCA:` lines, because the check
+# reads them from the hinge. arrange=0 keeps the parts well apart. The plain exports
+# it is made from stay in plate_parts/.
+flap_door_set: $(OUTDIR)/flap_door_set.3mf
+	@:
+
+$(OUTDIR)/flap_door_set.3mf: flap_door_hinge.scad door_clip_latch.scad $(EXPORT) $(PLATE) $(SLICE) FORCE | $(OUTDIR)
+	mkdir -p $(OUTDIR)/plate_parts
+	$(EXPORT) flap_door_hinge.scad $(OUTDIR)/plate_parts/hinge.3mf --openscad $(OPENSCAD) -D part=exploded \
+		--names "hinge cabinet leaf,hinge door leaf,hinge pin"
+	$(EXPORT) door_clip_latch.scad $(OUTDIR)/plate_parts/latch.3mf --openscad $(OPENSCAD) -D part=exploded \
+		--names "latch clip,latch striker"
+	$(PLATE) $@ --gap 20 $(OUTDIR)/plate_parts/hinge.3mf,$(OUTDIR)/plate_parts/hinge.3mf $(OUTDIR)/plate_parts/latch.3mf
+	$(if $(filter 1,$(CHECK)),$(SLICE) $@ --scad flap_door_hinge.scad --set arrange=0)
 
 # Only created when OUTDIR is somewhere other than here.
 $(OUTDIR):
