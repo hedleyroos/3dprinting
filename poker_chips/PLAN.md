@@ -1,8 +1,10 @@
-# Plan: a tray for 100 poker chips
+# Plan: a tray for poker chips (100 at first, 300 since 2027-01-02)
 
-Status (2027-01-02): **the fit test and the box gauge are printed, and both fit.** The tray stands in a tackle box, so it is
-228 mm wide with an 11 mm bevel on two bottom edges (see "Build log"). Every gate is green. Orca: tray
-**2 h 25 min, 87.3 g**; box gauge **16 min, 7.4 g**. Next: the user prints `tray.3mf`. Repo ground rules: `../.github/copilot_instructions.md`.
+Status (2027-01-02): **two trays of 300 chips and a lid that stack into one plain box** for the tackle box, 228 × 243.95,
+88.4 high closed. The fit test and the box gauge are printed, and both fit; the trays use the same channel, group
+pocket, width and bevels. Every gate is green. Orca: bottom tray **8 h 25 min, 297.7 g**; top tray **7 h 20 min,
+260.0 g**; lid **4 h 26 min, 178.1 g**. Next: the user prints the parts, and sets the lid's height
+(`lid_extra`) once the room inside the tackle box's lid is known. Repo ground rules: `../.github/copilot_instructions.md`.
 
 ## Context
 
@@ -27,6 +29,10 @@ The user wants trays to hold poker chips. Their words (2026-12-14):
 | Centre notch | **Finger gap**: a 15 mm long notch in the middle of each channel, so a fingertip fits between the two groups. Changed by the user after the build (2026-12-14): a **low notch at the base** whose top follows the channel's curve, not the tall flat-topped block. Then **2 mm long**, so the tray is 75.85 mm long; a finger no longer fits, which the user accepted |
 | Tray length | **75.85 mm** outer, along the channels (the user, 2026-12-14): option A, end walls 2.4, divider 2, the rest as slack |
 | Tackle box | The tray stands **across the box's depth**, front latch to rear hinge, **230 mm** inside (the user, 2027-01-02). The slope between the floor and the front and rear walls looks like 10 x 10 mm; the tray gets **11 x 11** and is **228** wide (the user, same day). The printed gauge fits, which confirms both. Only those two edges get a bevel: the same slope at the box's short walls is ignored, to keep the design simple. What is left of the box's length gets another use later |
+| Large tray | **300 chips in one tray** instead of three trays of 100, to save the walls between them (the user, 2027-01-02): 5 channels of 6 groups of 10. This replaces the fixed 75.85 length |
+| Stack | **A second tray on top of the first** in the box. The box is about 85 high inside, and the stack may be **85.6**. No pillars: the top tray rests directly on the bottom tray's walls, and stacked they look like **a uniform box** (the user, 2027-01-02) |
+| Length in the box | The box is **315** long inside, and **60** stays free at one end, which is 49 of flat floor beside the 11 slope. So a tray may be 315 − 60 − 11 = **244** long (the user, 2027-01-02). Dividers **6** wide, and the end walls take the rest: **3.4** |
+| Lid | The tackle box is **carried like a suitcase**, so the chips need a lid. The tackle box's lid has **the same profile as its bottom**. The lid itself fills the room in there: the user adjusts its height later. It is **solid, with the bevels**, and its top prints on the bed for the **PEI texture**, so it has no pillars. The chips must not be able to fall out (the user, 2027-01-02) |
 | Filament | **PLA** (`SUNLU PLA+ 2.0 @Q2 0.4`, the repo default): the tray carries no real load |
 | Scope | **One bare tray first.** Extras come after it is printed and tried |
 
@@ -46,7 +52,24 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
 - **Group pocket:** `chips_per_group × chip_t + group_slack` = 10 × 3.3 + 1.525 = **34.525** long. The
   outer length `tray_l` = 75.85 is fixed, and `group_slack` is what it leaves: (75.85 − 2 × 2.4 − 2) / 2 −
   33 = **1.525** (assert ≥ 1), so the chips still come out easily.
-- **Divider:** a low notch `gap_l` = 2 long at the base of each channel, in its middle. Its top is an
+- **Large tray (2027-01-02):** `n_groups` = 6 per channel, `group_slack` = 1.525 as proven by the fit test. Length =
+  6 × 34.525 + 5 × 2 + 2 × 2.4 = **221.95**. The figures for two groups below (75.85) are the 100-chip tray, which
+  `n_groups` = 2 still gives.
+- **Stack (2027-01-02):** all four walls of the bottom tray rise to `stack_gap` = 0.8 above the chips (43.2), and the top
+  tray rests on them, flush outside. The top tray's bottom edge has a 2.2 mm 45° chamfer (`seat`) all round, inside a
+  sloped rim 1.4 high on the bottom tray's walls, so it centres itself and can't slide. A strip 1.2 wide all round
+  carries it, and the seam shows as a line 0.8 high. Only the bottom tray has the 11 mm bevels. Height = 2 × (2.4 +
+  40) + 0.8 = **85.6** (assert ≤ `box_h`). Length = 6 × 34.525 + 5 × 6 + 2 × 3.4 = **243.95** (assert ≤ 244).
+- **Lid (2027-01-02):** sits on the top tray as that sits on the bottom one, so the top tray's walls end in the rim too. The
+  roof is 2 thick, solid and flat, and prints on the bed. Front and rear edges have the 11 mm bevel. `lid_extra` = 0 is
+  the lowest lid (22.05 high, closed stack 88.4); it is the room that is left between that lid and the tackle box's lid.
+- **Rails in the lid:** one above the middle of every row of chips, 2.4 thick, always ending 0.8 above the chips, so a
+  higher lid holds the chips too. One wall across them at the middle dividers braces them. Below `lid_extra` = 8 the
+  rails are low, and four ribs between the rows stiffen the lid.
+- **Finger openings:** two half-round openings (`grip_r` = 14, so 28 wide and 14 high) in each end wall of the bottom tray,
+  right under the top tray, at the two middle ridges (x = ±22.3). Between two rows of chips and the top tray's underside
+  there is room for a fingertip of about 13. At the box's near end only 11 is free, so the stack slides to the free side first.
+- **Divider (figures of 2026-12-14; now 6 long and 8 high, meeting the wall at 75°):** a low notch `gap_l` = 2 long at the base of each channel, in its middle. Its top is an
   arc that sags like the channel: `notch_h` = 5 above the channel bottom, meeting the channel wall
   `notch_ang` = 60° up each side (arc radius 32.7). A chip must lift 5 mm to cross it (assert
   `notch_h` ≥ 1.5). (Until the changes of 2026-12-14 this was a flat-topped block 15 long, standing
@@ -62,6 +85,9 @@ The tray prints as it is used: flat bottom on the bed, channels open upwards. Un
 **Why it prints without supports:** every face of the channels and the notches faces up. Only the
 two bevels face down, at 45°. No wall has a free end: the ridges meet the
 end walls, so the rule "Columns at free wall ends" asks for nothing.
+
+**Parts since the stack:** `bottom`, `top`, `fit`, `gauge`, `assembly`, `clash`; `make` exports `bottom.3mf` and `top.3mf`.
+The list below is the first build's.
 
 **Parts** (`part = "tray"; // tray | fit | gauge | assembly | clash`):
 
@@ -192,6 +218,42 @@ Gauge 1 mm shorter, bevel 11 (2027-01-02, hands-on, at the user's word): `box_cl
 The gauge is a slice of the tray, so the tray changes with it: 228 wide, `ridge_w` 3.125. Gates re-run, all green;
 tray 2 h 25 min, 87.3 g, gauge 16 min, 7.4 g. Undo: set the two values back. The user
 printed this gauge and it fits the box.
+
+One tray for 300 chips (2027-01-02, hands-on): the user wants 300 chips in one large tray, to save on walls. `tray_l`
+is no longer a parameter; `n_groups` = 6 and `group_slack` = 1.525 are, and the length follows (221.95). `fit` and
+`gauge` keep two groups, so they are the parts that the user printed. `n_groups` = 2 gives the same size and volume as
+the 100-chip tray of commit 69770d1. Gates re-run, all green: renders clean, `clash` empty with 300 chips, no overhang
+below 45°, 0 floating places, Orca no warnings. Tray 5 h 58 min, 222.9 g, against 7 h 15 min and 262 g for three trays of
+100. Gate 5's 150 g limit was set for the 100-chip tray. Undo: `n_groups` = 2.
+
+Higher dividers and a second tray (2027-01-02, hands-on): the user wants the dividers higher, against rattle, and a
+second tray stacked on the first. `notch_h` 5 → 8 and `notch_ang` 60 → 75, so the top still sags like the channel. Part
+`tray` became `bottom` (with posts) and `top` (with ledges); see "Stack" under "Design". Floors of 1.2 would make the
+stack 83.2, and were built and passed every gate, but the user can use 85.6, so they stay 2.4. Gates re-run, all green:
+renders clean, `clash` empty (trays, 600 chips, tray on tray), no overhang below 45°, 0 floating places, Orca no
+warnings. The check gives the bottom tray 40% aux fan, because its posts have short layers.
+
+Uniform box (2027-01-02, hands-on): the user disliked the pillars. Posts, ledges and nubs are gone; the bottom tray's walls
+rise instead. Dividers 2 → 6 long, end walls 2.4 → 3.4. Gates re-run, all green: renders clean, `clash` empty, no
+overhang below 45°, 0 floating places, Orca no warnings. The ledges were also the finger grip, so the top tray has none
+now; finger openings at the top of the bottom tray's end walls were offered to the user.
+
+Finger openings (2027-01-02, hands-on): the user chose them over a ribbon under the top tray. Half-round, so the wall has no
+long free vertical edge while it prints and needs no columns. Gates re-run, all green; bottom tray 8 h 25 min, 297.7 g.
+
+Lid and pillars (2027-01-02, hands-on): new parts `lid`, `standoffs` and `canary`. The top tray got the rim (1.4 higher),
+so an older `top.3mf` does not hold the lid; the bottom tray did not change. Gates re-run, all green: renders clean,
+`clash` empty (with lid and pillars), no overhang below 45°, 0 floating places, Orca no warnings, and `make canary`
+fails as it must. Pillars at the placeholder height: 29 min, 14.4 g.
+
+Solid lid (2027-01-02, hands-on): the first lid had a hexagon mesh and the bottom tray's bevels (4 h 34 min, 135.7 g). The
+user wants it solid and without bevels, so the mesh, the bevels and the `canary` part are gone. This sets the repo's
+"mesh in plates that print flat" aside for this lid. Gates re-run, all green; lid 4 h 35 min, 183.6 g.
+
+Textured lid with rails (2027-01-02, hands-on): the user wants the PEI texture on the lid's top, so the pillars and their
+sockets are gone, the bevels are back, and the lid's own height is adjustable. Gates re-run, all green, with `lid_extra`
+0 and 30. With `lid_extra` = 30, all 300 chips lifted by 1 mm hit a rail, and none does at 0.7. Lid 4 h 26 min, 178.1 g;
+30 higher it is 8 h 24 min, 331.6 g.
 
 ## Calls made
 
