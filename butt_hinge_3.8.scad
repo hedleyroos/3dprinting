@@ -37,8 +37,14 @@
 //   - Solid: the walls around the pin and under the screw heads
 //     are only about 2.5 mm thick, and they carry the load.
 //
+// SCREWS: 5 mm chipboard screws, 90 degree countersunk head,
+// 9.72 mm measured. Five per leaf: an odd count staggers the two
+// columns, and with six the heads would nearly touch. The door is
+// 15.2 mm thick, so use 16 mm screws there: they go 11.4 mm in. A
+// 30 mm screw goes 25.4 mm in and would come out of the front.
+//
 // ORCA: printer="Qidi Q2 0.4 nozzle @Q2 0.4" process="0.20mm Standard @Qidi Q2"
-// ORCA: filament="Creality ABS @Q2 0.4" brim_type=no_brim layer_height=0.2
+// ORCA: filament="SUNLU PLA+ 2.0 @Q2 0.4" brim_type=no_brim layer_height=0.2
 // ORCA: wall_loops=4 sparse_infill_density=100%
 // ============================================================
 
@@ -87,12 +93,11 @@ bottom_pin_shaft_counterbore_shape    = 2;            // [ 0:Circular, 1:Square,
 /* [Fastener Parameters] */
 
 // For countersunk, the chamfer angle may be adjusted using the other parameters.
-fstener_head_type                = 0;   // [ 0:Counterbored, 1:Countersunk ]
+fstener_head_type                = 1;   // [ 0:Counterbored, 1:Countersunk ]
 counter_sink_depth               = 2.5;
-fastener_thread_diameter         = 3.5;
-// Add 0.5mm to 1.0mm to the fastener head diameter, to allow for head clearance.
-fastener_head_diameter           = 7.0;
-fastener_count                   = 6;   // [3:32]
+fastener_thread_diameter         = 5.5; // Add 0.5mm to 1.0mm to the fastener head diameter, to allow for head clearance.
+fastener_head_diameter           = 10.5;
+fastener_count                   = 5;   // [3:32]
 fastener_column_count            = 2;   // [1,2]
 // Distance from the edge of the head diameter, to the edges of the leaves.
 fastener_margin                  = 3;
